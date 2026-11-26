@@ -25,10 +25,10 @@
     <h1>Đăng nhập</h1>
     <p class="muted">Quản lý thu, chi và khách hàng tập trung.</p>
     <form id="loginForm" autocomplete="on">
-      <label>Số điện thoại
+      <label><span>Số điện thoại</span>
         <input id="phone" type="tel" inputmode="tel" autocomplete="username" autocapitalize="none" required>
       </label>
-      <label>Mật khẩu
+      <label><span>Mật khẩu</span>
         <div class="pw"><input id="password" type="password" autocomplete="current-password" required><button type="button" class="eye" data-eye aria-label="Hiện mật khẩu" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg></button></div>
       </label>
       <button class="btn primary full" id="loginBtn">Đăng nhập</button>
@@ -41,55 +41,47 @@
 <!-- ============ ỨNG DỤNG ============ -->
 <div id="appView" class="hidden">
   <header class="topbar">
-    <div class="brand">
+    <button id="backBtn" class="back-btn hidden" type="button" aria-label="Quay lại"><span aria-hidden="true">‹</span> Quay lại</button>
+    <div class="brand" id="brand">
       <img src="assets/images/branding/logo-mark.png" alt="" width="40" height="36">
       <div><b>QUẢN LÝ THU CHI</b><small>THUỲ LINH</small></div>
     </div>
-    <div class="who"><span id="userName">—</span><small id="userRole"></small></div>
+    <div class="top-title hidden" id="topTitle"></div>
+    <div class="who" id="who"><span id="userName">—</span><small id="userRole"></small></div>
   </header>
 
   <main>
-    <!-- TỔNG QUAN -->
-    <section id="tab-home" class="tab-panel">
+    <!-- ===== TRANG CHỦ: chọn chức năng ===== -->
+    <section id="scr-home" class="screen">
       <div class="banner">
         <img class="avatar" src="assets/images/avatars/avatar-default.png" alt="" width="56" height="56">
-        <div class="eyebrow">TỔNG QUAN</div>
+        <div class="eyebrow">TỔNG QUAN · <span id="homePeriod"></span></div>
         <h2>Xin chào, <span id="helloName">bạn</span></h2>
-      </div>
-      <div class="period card">
-        <label><span>Từ ngày</span><input type="date" id="dateFrom"></label>
-        <label><span>Đến ngày</span><input type="date" id="dateTo"></label>
-        <button id="refreshBtn" class="btn outline">Lọc</button>
       </div>
       <div class="stats">
         <article class="stat income"><span>TỔNG THU</span><strong id="totalThu">0 ₫</strong><small id="countThu"></small></article>
         <article class="stat expense"><span>TỔNG CHI</span><strong id="totalChi">0 ₫</strong><small id="countChi"></small></article>
         <article class="stat balance"><span>CHÊNH LỆCH</span><strong id="balance">0 ₫</strong></article>
       </div>
-      <div class="quick">
-        <button class="btn primary" data-goto="add" data-type="THU">＋ Ghi thu</button>
-        <button class="btn danger" data-goto="add" data-type="CHI">－ Ghi chi</button>
-      </div>
+      <nav class="tiles" aria-label="Chức năng">
+        <button class="tile t-income" data-go="add" data-type="THU"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b>Ghi thu</b></button>
+        <button class="tile t-expense" data-go="add" data-type="CHI"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14"/></svg><b>Ghi chi</b></button>
+        <button class="tile" data-go="filter" data-mode="search"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><b>Tìm kiếm</b></button>
+        <button class="tile" data-go="filter" data-mode="report"><svg class="ic" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><b>Báo cáo</b></button>
+        <button class="tile" data-go="customers"><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6M16 4.5a3.5 3.5 0 010 7M18 14.5c2 .6 3.3 2.4 3.5 5.5"/></svg><b>Khách hàng</b></button>
+        <button class="tile admin-only hidden" data-go="users"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-7 8-7s7 2.5 8 7"/></svg><b>Tài khoản</b></button>
+        <button class="tile" id="changePwBtn"><svg class="ic" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></svg><b>Đổi mật khẩu</b></button>
+        <button class="tile t-danger" id="logoutBtn"><svg class="ic" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg><b>Đăng xuất</b></button>
+      </nav>
+      <p class="muted small center" id="versionInfo"></p>
     </section>
 
-    <!-- GHI GIAO DỊCH -->
-    <section id="tab-add" class="tab-panel hidden">
+    <!-- ===== GHI THU / GHI CHI ===== -->
+    <section id="scr-add" class="screen hidden">
       <div class="card">
-        <div class="section-head">
-          <h2>Ghi giao dịch</h2>
-          <div class="seg" id="typeSwitch">
-            <button type="button" class="active" data-txtype="THU">THU</button>
-            <button type="button" data-txtype="CHI">CHI</button>
-          </div>
-        </div>
         <form id="txForm" class="form" autocomplete="off">
           <label><span>Ngày giao dịch</span><input type="date" id="txDate" required></label>
-          <label><span>Khách hàng <b class="req">*</b></span>
-            <input id="customerSearch" type="search" placeholder="Tìm tên hoặc số điện thoại" autocomplete="off">
-          </label>
-          <div id="customerResults" class="suggest hidden"></div>
-          <input id="customerId" type="hidden">
-          <div class="picked muted" id="selectedCustomer">Chưa chọn khách hàng</div>
+          <div class="field"><span class="lbl">Khách hàng <b class="req">*</b></span><div id="pickAdd"></div></div>
           <button type="button" class="btn ghost small" id="quickCustomer">＋ Thêm khách hàng mới</button>
           <label><span>Mục đích <b class="req">*</b></span><input id="purpose" maxlength="200" required></label>
           <label><span>Nhóm</span><select id="group"></select></label>
@@ -104,93 +96,76 @@
       </div>
     </section>
 
-    <!-- LỊCH SỬ -->
-    <section id="tab-history" class="tab-panel hidden">
+    <!-- ===== BỘ LỌC TÌM KIẾM / BÁO CÁO (dùng chung) ===== -->
+    <section id="scr-filter" class="screen hidden">
       <div class="card">
-        <div class="section-head">
-          <h2>Lịch sử</h2>
-          <div class="seg" id="historySwitch">
-            <button type="button" class="active" data-history="THU">THU</button>
-            <button type="button" data-history="CHI">CHI</button>
-          </div>
-        </div>
-        <p class="muted small" id="historySummary"></p>
-        <div id="historyList" class="list"></div>
-        <button class="btn outline full hidden" id="moreBtn">Xem thêm</button>
-      </div>
-    </section>
-
-    <!-- BÁO CÁO -->
-    <section id="tab-reports" class="tab-panel hidden">
-      <div class="card">
-        <h2>Báo cáo</h2>
         <div class="form">
-          <div class="row2">
-            <label><span>Loại</span><select id="reportType"><option value="THU">THU</option><option value="CHI">CHI</option></select></label>
-            <label><span>Kỳ</span><select id="reportPeriod">
-              <option value="THANG">Tháng</option><option value="QUY">Quý</option><option value="NAM">Năm</option></select></label>
+          <div class="field"><span class="lbl">Tìm theo</span>
+            <div class="seg wide" id="periodSwitch">
+              <button type="button" class="active" data-period="NGAY">Ngày</button>
+              <button type="button" data-period="THANG">Tháng</button>
+              <button type="button" data-period="NAM">Năm</button>
+            </div>
           </div>
-          <div class="row3">
-            <label><span>Năm</span><input id="reportYear" type="number" inputmode="numeric" min="2000" max="2100"></label>
-            <label id="monthWrap">Tháng<select id="reportMonth"></select></label>
-            <label id="quarterWrap" class="hidden">Quý<select id="reportQuarter">
-              <option value="1">Quý 1</option><option value="2">Quý 2</option><option value="3">Quý 3</option><option value="4">Quý 4</option></select></label>
+          <label id="fDateWrap"><span>Ngày</span><input type="date" id="fDate"></label>
+          <div class="row2 hidden" id="fMonthYear">
+            <label id="fMonthWrap"><span>Tháng</span><select id="fMonth"></select></label>
+            <label><span>Năm</span><input id="fYear" type="number" inputmode="numeric" min="2000" max="2100"></label>
           </div>
-          <button class="btn primary full" id="runReport">Xem báo cáo</button>
-          <div class="row2">
-            <button class="btn outline" id="exportPdf">Tải PDF</button>
-            <button class="btn outline" id="exportXlsx">Tải Excel</button>
+          <div class="field"><span class="lbl">Khách hàng</span><div id="pickFilter"></div></div>
+          <div class="field"><span class="lbl">Loại</span>
+            <div class="seg wide" id="fTypeSwitch">
+              <button type="button" class="active" data-ftype="THU">THU</button>
+              <button type="button" data-ftype="CHI">CHI</button>
+            </div>
           </div>
+          <button class="btn primary full" id="runFilter">Xem kết quả</button>
+          <p id="filterMsg" class="message" role="alert"></p>
         </div>
-        <div id="reportResult" class="report-box hidden"></div>
       </div>
     </section>
 
-    <!-- KHÁC -->
-    <section id="tab-more" class="tab-panel hidden">
-      <div class="card menu">
-        <button class="menu-item" data-open="customers">Khách hàng <span>›</span></button>
-        <button class="menu-item admin-only hidden" data-open="users">Tài khoản người dùng <span>›</span></button>
-        <button class="menu-item" id="changePwBtn">Đổi mật khẩu <span>›</span></button>
-        <button class="menu-item danger-text" id="logoutBtn">Đăng xuất <span>›</span></button>
-      </div>
-      <p class="muted small center" id="versionInfo"></p>
-    </section>
-
-    <!-- KHÁCH HÀNG -->
-    <section id="tab-customers" class="tab-panel hidden">
+    <!-- ===== KẾT QUẢ (lưới như Excel) ===== -->
+    <section id="scr-result" class="screen hidden">
       <div class="card">
-        <div class="section-head">
-          <button class="back" data-open="more">‹ Quay lại</button>
-          <button class="btn primary small" id="addCustomer">＋ Thêm</button>
+        <h2 id="resTitle"></h2>
+        <p class="muted" id="resCustomer"></p>
+        <div class="mini-stats">
+          <div class="income"><span>Tổng thu</span><strong id="rThu">0 ₫</strong><small id="rThuN"></small></div>
+          <div class="expense"><span>Tổng chi</span><strong id="rChi">0 ₫</strong><small id="rChiN"></small></div>
+          <div class="balance"><span>Chênh lệch</span><strong id="rBal">0 ₫</strong></div>
         </div>
-        <h2>Khách hàng</h2>
+        <div class="seg wide" id="resTypeSwitch">
+          <button type="button" class="active" data-rtype="THU">Chi tiết THU</button>
+          <button type="button" data-rtype="CHI">Chi tiết CHI</button>
+        </div>
+        <p class="muted small" id="resHint"></p>
+        <div class="grid-wrap"><table class="grid" id="grid"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+        <div class="row2 hidden" id="exportBar">
+          <button class="btn primary" id="exportPdf" type="button">Xuất PDF</button>
+          <button class="btn outline" id="exportXlsx" type="button">Xuất Excel</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== KHÁCH HÀNG ===== -->
+    <section id="scr-customers" class="screen hidden">
+      <div class="card">
+        <div class="section-head"><h2>Danh sách khách hàng</h2><button class="btn primary small" id="addCustomer" type="button">＋ Thêm</button></div>
         <input id="customerFilter" type="search" placeholder="Tìm khách hàng" class="filter">
         <div id="customerList" class="list"></div>
-        <button class="btn outline full hidden" id="moreCustomers">Xem thêm</button>
+        <button class="btn outline full hidden" id="moreCustomers" type="button">Xem thêm</button>
       </div>
     </section>
 
-    <!-- TÀI KHOẢN -->
-    <section id="tab-users" class="tab-panel hidden">
+    <!-- ===== TÀI KHOẢN ===== -->
+    <section id="scr-users" class="screen hidden">
       <div class="card">
-        <div class="section-head">
-          <button class="back" data-open="more">‹ Quay lại</button>
-          <button class="btn primary small" id="addUser">＋ Thêm</button>
-        </div>
-        <h2>Tài khoản</h2>
+        <div class="section-head"><h2>Tài khoản</h2><button class="btn primary small" id="addUser" type="button">＋ Thêm</button></div>
         <div id="userList" class="list"></div>
       </div>
     </section>
   </main>
-
-  <nav class="tabbar" aria-label="Điều hướng">
-    <button class="tab active" data-tab="home"><i>⌂</i><span>Tổng quan</span></button>
-    <button class="tab" data-tab="add"><i>＋</i><span>Ghi</span></button>
-    <button class="tab" data-tab="history"><i>≡</i><span>Lịch sử</span></button>
-    <button class="tab" data-tab="reports"><i>▤</i><span>Báo cáo</span></button>
-    <button class="tab" data-tab="more"><i>⋯</i><span>Khác</span></button>
-  </nav>
 </div>
 
 <!-- ============ HỘP THOẠI ============ -->
@@ -211,8 +186,12 @@
   <form id="passwordForm" class="form">
     <h2 id="passwordTitle">Đổi mật khẩu</h2>
     <p class="muted small hidden" id="passwordForced">Tài khoản của bạn cần đổi mật khẩu trước khi tiếp tục.</p>
-    <label><span>Mật khẩu hiện tại</span><div class="pw"><input id="oldPassword" type="password" autocomplete="current-password" required><button type="button" class="eye" data-eye aria-label="Hiện mật khẩu" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg></button></div></label>
-    <label><span>Mật khẩu mới (tối thiểu 8 ký tự)</span><div class="pw"><input id="newPasswordInput" type="password" autocomplete="new-password" minlength="8" required><button type="button" class="eye" data-eye aria-label="Hiện mật khẩu" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg></button></div></label>
+    <label><span>Mật khẩu hiện tại</span>
+      <div class="pw"><input id="oldPassword" type="password" autocomplete="current-password" required><button type="button" class="eye" data-eye aria-label="Hiện mật khẩu" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg></button></div>
+    </label>
+    <label><span>Mật khẩu mới (tối thiểu 8 ký tự)</span>
+      <div class="pw"><input id="newPasswordInput" type="password" autocomplete="new-password" minlength="8" required><button type="button" class="eye" data-eye aria-label="Hiện mật khẩu" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg></button></div>
+    </label>
     <button class="btn primary full">Đổi mật khẩu</button>
     <button type="button" class="btn ghost full" id="passwordCancel" data-close>Đóng</button>
     <p id="passwordMsg" class="message" role="alert"></p>
@@ -248,10 +227,21 @@
   </form>
 </dialog>
 
+<dialog id="saveDialog">
+  <div class="form">
+    <h2>File đã sẵn sàng</h2>
+    <p id="saveName" class="file-name"></p>
+    <p class="muted small" id="saveHint">Bấm “Lưu về máy” để chọn nơi lưu. Trên iPhone, chọn “Lưu vào Tệp”.</p>
+    <button type="button" class="btn primary full" id="saveBtn">Lưu về máy</button>
+    <button type="button" class="btn outline full" id="viewBtn">Xem file</button>
+    <button type="button" class="btn ghost full" data-close>Đóng</button>
+  </div>
+</dialog>
+
 <dialog id="infoDialog">
   <div class="form">
     <h2 id="infoTitle"></h2>
-    <p id="infoBody"></p>
+    <p id="infoBody" class="pre"></p>
     <button class="btn primary full" data-close>Đã hiểu</button>
   </div>
 </dialog>

@@ -1,488 +1,550 @@
-/* Logic giao diện. Không chứa nghiệp vụ: mọi tính toán/kiểm tra quyền nằm ở Apps Script (Code.gs).
- * Dữ liệu người dùng luôn được render bằng textContent (không dùng innerHTML) để chống XSS.
- */
+/* Giao diện Quản lý thu chi – Thuỳ Linh V7. Chỉ xử lý hiển thị; nghiệp vụ nằm ở Apps Script (api.js). */
 (function () {
   'use strict';
-
+  const CFG = window.APP_CONFIG;
   const $ = id => document.getElementById(id);
-  const money = n => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(Number(n || 0));
-  const pad = n => (n < 10 ? '0' : '') + n;
-  const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-  const today = () => ymd(new Date());
-  const monthStart = () => { const d = new Date(); return ymd(new Date(d.getFullYear(), d.getMonth(), 1)); };
-  const vnDate = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? m[3] + '/' + m[2] + '/' + m[1] : String(s || ''); };
+  const state = { meta: { groupsThu: [], groupsChi: [], methods: [] }, customers: [], customersLoaded: false, addType: 'THU', mode: 'search', last: null, file: null, custQuery: '', custOffset: 0 };
 
-  function el(tag, cls, text) {
+  /* ---------- Tiện ích ---------- */
+  const money = n => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' ₫';
+  const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
+  const digits = s => String(s || '').replace(/\D/g, '');
+  const pad = n => (n < 10 ? '0' : '') + n;
+  const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  const vnDate = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? m[3] + '/' + m[2] + '/' + m[1] : String(s || ''); };
+  function el(tag, props, kids) {
     const e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text != null) e.textContent = text;
+    if (props) for (const k in props) { if (k === 'class') e.className = props[k]; else if (k === 'text') e.textContent = props[k]; else e.setAttribute(k, props[k]); }
+    (kids || []).forEach(c => e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c));
     return e;
   }
-
-  const state = { txType: 'THU', historyType: 'THU', historyOffset: 0, meta: null, tab: 'home', forcePassword: false, custReq: 0 };
-  const PAGE = 30;
-
-  /* ---------- Tiện ích giao diện ---------- */
-  let toastTimer;
-  function toast(msg, isError) {
-    const t = $('toast');
-    t.textContent = msg;
-    t.classList.toggle('error', !!isError);
-    t.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), isError ? 4500 : 2500);
+  const clear = n => { while (n.firstChild) n.removeChild(n.firstChild); };
+  function toast(msg, err) {
+    const t = $('toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' error' : '');
+    clearTimeout(toast.t); toast.t = setTimeout(() => { t.className = 'toast'; }, 3200);
   }
-  function setMsg(id, text, isError) {
-    const m = $(id);
-    m.textContent = text || '';
-    m.classList.toggle('error', !!isError);
-  }
-  let busyCount = 0;
-  function busy(on) {
-    busyCount = Math.max(0, busyCount + (on ? 1 : -1));
-    $('busy').classList.toggle('hidden', busyCount === 0);
-  }
-  // Bọc hành động: hiện vòng xoay, bắt lỗi chung, xử lý hết phiên.
-  async function guard(fn, opts) {
-    const o = opts || {};
-    if (!o.silent) busy(true);
+  function setMsg(id, text, err) { const m = $(id); if (!m) return; m.textContent = text || ''; m.className = 'message' + (err ? ' error' : ''); }
+  let busyN = 0;
+  function busy(on) { busyN = Math.max(0, busyN + (on ? 1 : -1)); $('busy').classList.toggle('hidden', busyN === 0); }
+  async function guard(fn, msgId) {
+    busy(true);
     try { return await fn(); }
-    catch (e) { handleError(e, o.msgId); }
-    finally { if (!o.silent) busy(false); }
+    catch (e) { handleError(e, msgId); return undefined; }
+    finally { busy(false); }
   }
   function handleError(e, msgId) {
-    if (e.code === 'AUTH') { toLogin(e.message); return; }
-    if (e.code === 'MUST_CHANGE') { openPassword(true); return; }
+    if (e && e.code === 'AUTH') { toLogin('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'); return; }
+    if (e && e.code === 'MUST_CHANGE') { openPassword(true); return; }
     if (msgId) setMsg(msgId, e.message, true); else toast(e.message, true);
   }
-  function showInfo(title, body) {
-    $('infoTitle').textContent = title;
-    $('infoBody').textContent = body;
-    $('infoDialog').showModal();
-  }
-  function fillSelect(sel, items, keep) {
-    const cur = keep ? sel.value : '';
-    sel.replaceChildren(...items.map(x => new Option(x, x)));
-    if (cur && items.indexOf(cur) >= 0) sel.value = cur;
-  }
-  function parseAmount(v) { return Number(String(v || '').replace(/\D/g, '')) || 0; }
-  function bindAmount(input) {
-    input.addEventListener('input', () => {
-      const n = String(input.value).replace(/\D/g, '').slice(0, 15);
-      input.value = n ? new Intl.NumberFormat('vi-VN').format(Number(n)) : '';
-    });
-  }
-  function debounce(fn, ms) { let t; return function () { clearTimeout(t); const a = arguments; t = setTimeout(() => fn.apply(null, a), ms); }; }
+  function openDialog(d) { if (!d.open) { if (d.showModal) d.showModal(); else d.setAttribute('open', ''); } }
+  function closeDialog(d) { if (d.open) { if (d.close) d.close(); else d.removeAttribute('open'); } }
+  const isAdmin = () => !!(Session.user && Session.user.role === 'ADMIN');
 
-  /* ---------- Điều hướng ---------- */
-  const SUBPAGES = { customers: 'more', users: 'more' };
-  function showTab(name) {
-    state.tab = name;
-    document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
-    $('tab-' + name).classList.remove('hidden');
-    const active = SUBPAGES[name] || name;
-    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === active));
-    window.scrollTo(0, 0);
-    if (name === 'home') guard(refreshDashboard);
-    if (name === 'history') { state.historyOffset = 0; guard(loadHistory); }
-    if (name === 'customers') { $('customerFilter').value = ''; guard(() => loadCustomers(true)); }
-    if (name === 'users') guard(loadUsers);
-  }
-  document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
-  document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.open)));
-  document.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => {
-    if (b.dataset.type) setTxType(b.dataset.type);
-    showTab(b.dataset.goto);
-  }));
-  document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
-
-  /* ---------- Nút con mắt hiện/ẩn mật khẩu ---------- */
+  /* ---------- Con mắt hiện/ẩn mật khẩu ---------- */
   function hidePasswords() {
-    document.querySelectorAll('[data-eye]').forEach(b => {
-      const i = b.parentElement.querySelector('input');
-      i.type = 'password';
-      b.setAttribute('aria-pressed', 'false');
-      b.setAttribute('aria-label', 'Hiện mật khẩu');
-    });
+    document.querySelectorAll('.pw input').forEach(i => { i.type = 'password'; });
+    document.querySelectorAll('[data-eye]').forEach(b => { b.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-label', 'Hiện mật khẩu'); });
   }
   document.querySelectorAll('[data-eye]').forEach(b => b.addEventListener('click', () => {
-    const i = b.parentElement.querySelector('input'), show = i.type === 'password';
-    i.type = show ? 'text' : 'password';
-    b.setAttribute('aria-pressed', String(show));
-    b.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
-    i.focus();
+    const inp = b.parentNode.querySelector('input'), show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    b.setAttribute('aria-pressed', String(show)); b.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
   }));
 
-  /* ---------- Đăng nhập / phiên ---------- */
-  function toLogin(message) {
-    hidePasswords();
-    Session.clear();
-    document.querySelectorAll('dialog[open]').forEach(d => d.close());
-    $('appView').classList.add('hidden');
-    $('loginView').classList.remove('hidden');
-    $('password').value = '';
-    setMsg('loginMsg', message || '', !!message);
-  }
-
-  async function enterApp() {
-    const u = Session.user;
-    $('loginView').classList.add('hidden');
-    $('appView').classList.remove('hidden');
-    $('userName').textContent = u.name || u.phone;
-    $('helloName').textContent = u.name || u.phone;
-    $('userRole').textContent = u.role === 'ADMIN' ? 'Quản trị' : 'Nhân viên';
-    document.querySelectorAll('.admin-only').forEach(x => x.classList.toggle('hidden', u.role !== 'ADMIN'));
-    $('txDate').value = today();
-    if (u.mustChange) { openPassword(true); return; }
-    await loadMeta();
-    showTab('home');
-  }
-
-  $('loginForm').addEventListener('submit', e => {
-    e.preventDefault();
-    setMsg('loginMsg', 'Đang đăng nhập...');
-    $('loginBtn').disabled = true;
-    guard(async () => {
-      const r = await api('login', { phone: $('phone').value, password: $('password').value });
-      Session.token = r.token; Session.user = r.user; Session.save();
-      setMsg('loginMsg', '');
-      await enterApp();
-    }, { msgId: 'loginMsg' }).finally(() => { $('loginBtn').disabled = false; });
-  });
-
-  $('logoutBtn').addEventListener('click', () => {
-    guard(async () => { try { await api('logout'); } catch (e) { /* vẫn đăng xuất cục bộ */ } toLogin(''); });
-  });
-
-  /* ---------- Danh mục ---------- */
-  async function loadMeta() {
-    if (state.meta) return;
-    const m = await api('meta');
-    state.meta = m;
-    fillSelect($('method'), m.methods);
-    fillSelect($('editMethod'), m.methods);
-    setTxType(state.txType);
-  }
-  function groupsFor(type) { return type === 'THU' ? state.meta.groupsThu : state.meta.groupsChi; }
-  function setTxType(type) {
-    state.txType = type;
-    document.querySelectorAll('[data-txtype]').forEach(b => b.classList.toggle('active', b.dataset.txtype === type));
-    if (state.meta) fillSelect($('group'), groupsFor(type));
-  }
-  document.querySelectorAll('[data-txtype]').forEach(b => b.addEventListener('click', () => setTxType(b.dataset.txtype)));
-
-  /* ---------- Tổng quan ---------- */
-  $('dateFrom').value = monthStart();
-  $('dateTo').value = today();
-  $('reportYear').value = new Date().getFullYear();
-  for (let i = 1; i <= 12; i++) $('reportMonth').add(new Option('Tháng ' + i, String(i)));
-  $('reportMonth').value = String(new Date().getMonth() + 1);
-
-  async function refreshDashboard() {
-    const d = await api('dashboard', { start: $('dateFrom').value, end: $('dateTo').value });
-    $('totalThu').textContent = money(d.thu);
-    $('totalChi').textContent = money(d.chi);
-    $('balance').textContent = money(d.balance);
-    $('countThu').textContent = d.countThu + ' giao dịch';
-    $('countChi').textContent = d.countChi + ' giao dịch';
-  }
-  $('refreshBtn').addEventListener('click', () => guard(refreshDashboard));
-
-  /* ---------- Chọn khách hàng & ghi giao dịch ---------- */
-  bindAmount($('amount'));
-  bindAmount($('editAmount'));
-
-  const searchCustomers = debounce(async () => {
-    const q = $('customerSearch').value.trim(), box = $('customerResults');
-    $('customerId').value = '';
-    $('selectedCustomer').textContent = 'Chưa chọn khách hàng';
-    box.replaceChildren();
-    if (!q) { box.classList.add('hidden'); return; }
-    const req = ++state.custReq;
-    try {
-      const r = await api('searchCustomers', { query: q, limit: 15 });
-      if (req !== state.custReq) return; // bỏ kết quả cũ
-      if (!r.rows.length) box.append(el('div', '', 'Không tìm thấy khách hàng'));
-      r.rows.forEach(c => {
-        const b = el('button');
-        b.type = 'button';
-        b.append(el('b', '', c.name), el('small', '', c.phone));
-        b.addEventListener('click', () => pickCustomer(c));
-        box.append(b);
-      });
-      box.classList.remove('hidden');
-    } catch (e) { handleError(e); }
-  }, 300);
-  $('customerSearch').addEventListener('input', searchCustomers);
-
-  function pickCustomer(c) {
-    $('customerId').value = c.id;
-    $('customerSearch').value = c.name + ' – ' + c.phone;
-    $('selectedCustomer').textContent = 'Đã chọn: ' + c.name + ' (' + c.phone + ')';
-    $('customerResults').classList.add('hidden');
-  }
-
-  $('txForm').addEventListener('submit', e => {
-    e.preventDefault();
-    if (!$('customerId').value) { setMsg('txMsg', 'Bắt buộc chọn khách hàng từ danh sách.', true); return; }
-    const amount = parseAmount($('amount').value);
-    if (amount <= 0) { setMsg('txMsg', 'Số tiền phải lớn hơn 0.', true); return; }
-    setMsg('txMsg', '');
-    guard(async () => {
-      const r = await api('createTransaction', {
-        type: state.txType, date: $('txDate').value, customerId: $('customerId').value, purpose: $('purpose').value,
-        group: $('group').value, amount: amount, method: $('method').value, note: $('note').value
-      });
-      setMsg('txMsg', 'Đã lưu giao dịch ' + r.id);
-      toast('Đã lưu giao dịch');
-      ['purpose', 'amount', 'note'].forEach(id => { $(id).value = ''; });
-    }, { msgId: 'txMsg' });
-  });
-
-  /* ---------- Thêm khách hàng ---------- */
-  function openCustomerDialog() { setMsg('customerMsg', ''); $('customerDialog').showModal(); }
-  $('quickCustomer').addEventListener('click', openCustomerDialog);
-  $('addCustomer').addEventListener('click', openCustomerDialog);
-  $('customerForm').addEventListener('submit', e => {
-    e.preventDefault();
-    guard(async () => {
-      const r = await api('createCustomer', { name: $('newName').value, phone: $('newPhone').value, address: $('newAddress').value, note: $('newNote').value });
-      $('customerForm').reset();
-      $('customerDialog').close();
-      toast('Đã thêm khách hàng');
-      if (state.tab === 'add') pickCustomer(r.customer);
-      if (state.tab === 'customers') await loadCustomers(true);
-    }, { msgId: 'customerMsg' });
-  });
-
-  /* ---------- Lịch sử ---------- */
-  document.querySelectorAll('[data-history]').forEach(b => b.addEventListener('click', () => {
-    state.historyType = b.dataset.history;
-    state.historyOffset = 0;
-    document.querySelectorAll('[data-history]').forEach(x => x.classList.toggle('active', x === b));
-    guard(loadHistory);
-  }));
-  $('moreBtn').addEventListener('click', () => { state.historyOffset += PAGE; guard(loadHistory); });
-
-  async function loadHistory() {
-    const r = await api('listTransactions', { type: state.historyType, start: $('dateFrom').value, end: $('dateTo').value, limit: PAGE, offset: state.historyOffset });
-    const list = $('historyList');
-    if (state.historyOffset === 0) list.replaceChildren();
-    $('historySummary').textContent = r.activeCount + ' giao dịch hiệu lực · Tổng ' + money(r.totalAmount) + ' (' + vnDate($('dateFrom').value) + ' – ' + vnDate($('dateTo').value) + ')';
-    const isAdmin = Session.user.role === 'ADMIN';
-    r.rows.forEach(x => {
-      const cancelled = x.status === 'Đã hủy';
-      const node = el(isAdmin && !cancelled ? 'button' : 'div', 'item' + (cancelled ? ' cancelled' : ''));
-      if (node.tagName === 'BUTTON') { node.type = 'button'; node.addEventListener('click', () => openEdit(x)); }
-      const top = el('div', 'top');
-      top.append(el('span', 'name', x.customer), el('span', 'amt ' + state.historyType.toLowerCase(), money(x.amount)));
-      node.append(top, el('div', 'sub', x.purpose + (x.group ? ' · ' + x.group : '')), el('div', 'sub', vnDate(x.date) + ' · ' + x.method + (x.phone ? ' · ' + x.phone : '')));
-      if (cancelled) node.append(el('span', 'badge warn', 'Đã hủy'));
-      list.append(node);
-    });
-    if (!r.totalCount) {
-      const e = el('div', 'empty');
-      const img = el('img'); img.src = 'assets/images/illustrations/empty-state.svg'; img.alt = '';
-      e.append(img, el('div', '', 'Chưa có giao dịch trong khoảng này'));
-      list.replaceChildren(e);
+  /* ---------- Điều hướng: mỗi chức năng một màn hình, có nút Quay lại ---------- */
+  const TITLES = { home: '', add: 'Ghi giao dịch', filter: 'Tìm kiếm', result: 'Kết quả', customers: 'Khách hàng', users: 'Tài khoản' };
+  const nav = {
+    stack: [],
+    reset() { this.stack = [{ name: 'home', ctx: {} }]; try { history.replaceState({ d: 1 }, ''); } catch (e) { /* bỏ qua */ } this.show(); },
+    go(name, ctx) {
+      this.stack.push({ name: name, ctx: ctx || {} });
+      try { history.pushState({ d: this.stack.length }, ''); } catch (e) { /* bỏ qua */ }
+      this.show();
+    },
+    back() { if (this.stack.length > 1) { try { history.back(); } catch (e) { this.pop(); } } },
+    pop() { if (this.stack.length > 1) { this.stack.pop(); this.show(); } },
+    cur() { return this.stack[this.stack.length - 1]; },
+    show() {
+      const c = this.cur(), home = c.name === 'home';
+      document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.id !== 'scr-' + c.name));
+      $('backBtn').classList.toggle('hidden', home);
+      $('brand').classList.toggle('hidden', !home);
+      $('who').classList.toggle('hidden', !home);
+      let title = TITLES[c.name] || '';
+      if (c.name === 'add') title = c.ctx.type === 'CHI' ? 'Ghi chi' : 'Ghi thu';
+      if (c.name === 'filter') title = c.ctx.mode === 'report' ? 'Báo cáo' : 'Tìm kiếm';
+      if (c.name === 'result') title = c.ctx.mode === 'report' ? 'Báo cáo' : 'Kết quả tìm kiếm';
+      $('topTitle').textContent = title;
+      $('topTitle').classList.toggle('hidden', home);
+      window.scrollTo(0, 0);
+      hidePasswords();
+      const hook = ENTER[c.name]; if (hook) hook(c.ctx);
     }
-    $('moreBtn').classList.toggle('hidden', !r.hasMore);
-  }
+  };
+  window.addEventListener('popstate', () => {
+    if (!Session.token) return;
+    if (nav.stack.length > 1) nav.pop();
+    else { try { history.pushState({ d: 1 }, ''); } catch (e) { /* bỏ qua */ } }
+  });
+  $('backBtn').addEventListener('click', () => nav.back());
 
-  /* ---------- Sửa / hủy giao dịch (ADMIN) ---------- */
-  function openEdit(x) {
-    $('editId').value = x.id;
-    $('editType').value = state.historyType;
-    $('editDate').value = x.date;
-    $('editPurpose').value = x.purpose;
-    fillSelect($('editGroup'), groupsFor(state.historyType));
-    if (x.group && groupsFor(state.historyType).indexOf(x.group) < 0) $('editGroup').add(new Option(x.group, x.group));
-    $('editGroup').value = x.group;
-    if (x.method && state.meta.methods.indexOf(x.method) < 0) $('editMethod').add(new Option(x.method, x.method));
-    $('editMethod').value = x.method;
-    $('editAmount').value = new Intl.NumberFormat('vi-VN').format(x.amount);
-    $('editNote').value = x.note;
-    setMsg('editMsg', '');
-    $('editDialog').showModal();
-  }
-  $('editForm').addEventListener('submit', e => {
-    e.preventDefault();
-    guard(async () => {
-      await api('updateTransaction', {
-        type: $('editType').value, id: $('editId').value, date: $('editDate').value, purpose: $('editPurpose').value,
-        group: $('editGroup').value, amount: parseAmount($('editAmount').value), method: $('editMethod').value, note: $('editNote').value
+  /* ---------- Ô chọn khách hàng dạng xổ, gợi ý khi gõ ---------- */
+  function createPicker(root, opts) {
+    opts = opts || {};
+    const input = el('input', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: opts.allowAll ? 'Tất cả khách hàng (gõ để chọn 1 khách)' : 'Gõ tên hoặc số điện thoại…', role: 'combobox', 'aria-expanded': 'false' });
+    const arrow = el('button', { type: 'button', class: 'combo-arrow', 'aria-label': 'Mở danh sách', text: '▾', tabindex: '-1' });
+    const list = el('div', { class: 'combo-list hidden', role: 'listbox' });
+    const box = el('div', { class: 'combo' }, [input, arrow, list]);
+    root.appendChild(box);
+    const P = { value: null, items: [], active: -1, closeTimer: 0 }; // value: null (chưa chọn) | 'ALL' | {id,name,phone}
+    function setChosen(v) {
+      P.value = v;
+      box.classList.toggle('chosen', !!v);
+      input.value = v === 'ALL' ? '' : v ? v.name + ' – ' + v.phone : input.value;
+      if (v === 'ALL') input.value = '';
+    }
+    function matches(q) {
+      const nq = norm(q), dq = digits(q);
+      if (!nq && !dq) return state.customers.slice(0, 40);
+      const out = [];
+      state.customers.forEach(c => {
+        const n = c._n; let score = -1;
+        if (n.indexOf(nq) === 0) score = 0;
+        else if (n.indexOf(' ' + nq) >= 0) score = 1;
+        else if (n.indexOf(nq) >= 0) score = 2;
+        else if (dq.length >= 2 && c.phone.indexOf(dq) >= 0) score = 3;
+        if (score >= 0) out.push({ c: c, s: score });
       });
-      $('editDialog').close();
-      toast('Đã cập nhật giao dịch');
-      await loadHistory();
-    }, { msgId: 'editMsg' });
+      out.sort((a, b) => a.s - b.s || a.c.name.localeCompare(b.c.name, 'vi'));
+      return out.slice(0, 40).map(x => x.c);
+    }
+    function render() {
+      clear(list); P.items = []; P.active = -1;
+      const q = input.value;
+      if (opts.allowAll && !q.trim()) { P.items.push('ALL'); }
+      matches(q).forEach(c => P.items.push(c));
+      if (!P.items.length) list.appendChild(el('div', { class: 'combo-note', text: state.customersLoaded ? 'Không có khách hàng phù hợp.' : 'Đang tải danh sách khách hàng…' }));
+      P.items.forEach((it, i) => {
+        const b = el('button', { type: 'button', class: 'combo-item' + (it === 'ALL' ? ' all' : ''), role: 'option' },
+          it === 'ALL' ? [el('b', { text: 'Tất cả khách hàng' })] : [el('b', { text: it.name }), el('small', { text: it.phone })]);
+        b.addEventListener('pointerdown', ev => ev.preventDefault()); // giữ focus ở ô nhập để bàn phím không tụt
+        b.addEventListener('click', () => choose(i));
+        list.appendChild(b);
+      });
+    }
+    function open() { clearTimeout(P.closeTimer); render(); list.classList.remove('hidden'); input.setAttribute('aria-expanded', 'true'); }
+    function close() { list.classList.add('hidden'); input.setAttribute('aria-expanded', 'false'); }
+    function choose(i) {
+      const it = P.items[i]; if (it === undefined) return;
+      setChosen(it); if (it === 'ALL') input.value = '';
+      close(); input.blur();
+      if (opts.onChange) opts.onChange(P.value);
+    }
+    function mark(d) {
+      const btns = list.querySelectorAll('.combo-item'); if (!btns.length) return;
+      P.active = (P.active + d + btns.length) % btns.length;
+      btns.forEach((b, i) => b.classList.toggle('active', i === P.active));
+      btns[P.active].scrollIntoView({ block: 'nearest' });
+    }
+    input.addEventListener('focus', () => { ensureCustomers().then(() => { if (document.activeElement === input) open(); }); open(); });
+    input.addEventListener('input', () => { if (P.value) { P.value = null; box.classList.remove('chosen'); } open(); });
+    input.addEventListener('keydown', e => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); if (list.classList.contains('hidden')) open(); mark(1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); mark(-1); }
+      else if (e.key === 'Enter') { if (!list.classList.contains('hidden') && P.items.length) { e.preventDefault(); choose(P.active >= 0 ? P.active : 0); } }
+      else if (e.key === 'Escape') close();
+    });
+    input.addEventListener('blur', () => { P.closeTimer = setTimeout(() => { close(); if (!P.value && opts.allowAll && !input.value.trim()) { P.value = 'ALL'; } }, 150); });
+    arrow.addEventListener('click', () => { if (list.classList.contains('hidden')) { input.focus(); open(); } else close(); });
+    return {
+      get value() { return P.value; },
+      set(v) { setChosen(v); },
+      reset() { P.value = opts.allowAll ? 'ALL' : null; box.classList.remove('chosen'); input.value = ''; close(); },
+      refresh() { if (!list.classList.contains('hidden')) render(); },
+      focus() { input.focus(); }
+    };
+  }
+
+  async function ensureCustomers(force) {
+    if (state.customersLoaded && !force) return;
+    try {
+      const r = await api('customerOptions');
+      state.customers = r.rows.map(c => ({ id: c.id, name: c.name, phone: c.phone, _n: norm(c.name) }));
+      state.customersLoaded = true;
+      pickers.forEach(p => p.refresh());
+    } catch (e) { if (e.code === 'AUTH') handleError(e); }
+  }
+  const pickers = [];
+  const pickAdd = createPicker($('pickAdd'), {}); pickers.push(pickAdd);
+  const pickFilter = createPicker($('pickFilter'), { allowAll: true }); pickers.push(pickFilter);
+
+  /* ---------- Ô số tiền có dấu chấm ngăn cách ---------- */
+  function bindAmount(inp) {
+    inp.addEventListener('input', () => { const d = digits(inp.value).replace(/^0+/, ''); inp.value = d.replace(/\B(?=(\d{3})+(?!\d))/g, '.'); });
+  }
+  bindAmount($('amount')); bindAmount($('editAmount'));
+  const amountVal = inp => Number(digits(inp.value));
+
+  /* ---------- Trang chủ ---------- */
+  function monthRange() {
+    const d = new Date(), y = d.getFullYear(), m = d.getMonth() + 1;
+    return { start: y + '-' + pad(m) + '-01', end: y + '-' + pad(m) + '-' + pad(new Date(y, m, 0).getDate()), label: 'THÁNG ' + m + '/' + y };
+  }
+  async function loadHome() {
+    const r = monthRange(); $('homePeriod').textContent = r.label;
+    try {
+      const d = await api('dashboard', { start: r.start, end: r.end });
+      $('totalThu').textContent = money(d.thu); $('totalChi').textContent = money(d.chi); $('balance').textContent = money(d.balance);
+      $('countThu').textContent = d.countThu + ' giao dịch'; $('countChi').textContent = d.countChi + ' giao dịch';
+    } catch (e) { handleError(e); }
+  }
+  document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
+    nav.go(b.dataset.go, { type: b.dataset.type, mode: b.dataset.mode });
+  }));
+
+  /* ---------- Màn hình ghi thu / chi ---------- */
+  function fillSelect(sel, list, keep) {
+    clear(sel);
+    const arr = list.slice(); if (keep && arr.indexOf(keep) < 0) arr.push(keep);
+    arr.forEach(v => sel.appendChild(el('option', { value: v, text: v })));
+    if (keep) sel.value = keep;
+  }
+  function fillMethods(sel, keep) { fillSelect(sel, state.meta.methods, keep); }
+  function enterAdd(ctx) {
+    state.addType = ctx.type === 'CHI' ? 'CHI' : 'THU';
+    const chi = state.addType === 'CHI';
+    $('txSave').textContent = chi ? 'Lưu khoản chi' : 'Lưu khoản thu';
+    $('txSave').className = 'btn full ' + (chi ? 'danger' : 'primary');
+    fillSelect($('group'), chi ? state.meta.groupsChi : state.meta.groupsThu);
+    fillMethods($('method'));
+    $('txDate').value = todayStr();
+    ['purpose', 'amount', 'note'].forEach(i => { $(i).value = ''; });
+    pickAdd.reset(); setMsg('txMsg', '');
+    ensureCustomers();
+  }
+  $('txForm').addEventListener('submit', async ev => {
+    ev.preventDefault(); setMsg('txMsg', '');
+    const cust = pickAdd.value;
+    if (!cust || cust === 'ALL') { setMsg('txMsg', 'Vui lòng chọn khách hàng từ danh sách gợi ý.', true); pickAdd.focus(); return; }
+    const amount = amountVal($('amount'));
+    if (!amount) { setMsg('txMsg', 'Vui lòng nhập số tiền hợp lệ.', true); return; }
+    const type = state.addType;
+    $('txSave').disabled = true;
+    const r = await guard(() => api('createTransaction', {
+      type: type, date: $('txDate').value, customerId: cust.id, purpose: $('purpose').value.trim(), group: $('group').value,
+      amount: amount, method: $('method').value, note: $('note').value.trim()
+    }), 'txMsg');
+    $('txSave').disabled = false;
+    if (r) { toast(type === 'CHI' ? 'Đã lưu khoản chi' : 'Đã lưu khoản thu'); nav.back(); }
   });
-  $('cancelTxBtn').addEventListener('click', () => {
-    const reason = window.prompt('Lý do hủy giao dịch (giao dịch hủy không thể khôi phục):', '');
-    if (reason === null) return;
-    guard(async () => {
-      await api('cancelTransaction', { type: $('editType').value, id: $('editId').value, reason: reason });
-      $('editDialog').close();
-      toast('Đã hủy giao dịch');
-      state.historyOffset = 0;
-      await loadHistory();
-    }, { msgId: 'editMsg' });
+  $('quickCustomer').addEventListener('click', () => { $('customerForm').reset(); setMsg('customerMsg', ''); openDialog($('customerDialog')); });
+
+  /* ---------- Màn hình tìm kiếm / báo cáo (bộ lọc) ---------- */
+  const F = { period: 'NGAY', type: 'THU' };
+  function setSeg(box, attr, val) { box.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset[attr] === val)); box.classList.toggle('expense-on', attr !== 'period' && val === 'CHI'); }
+  function applyPeriod() {
+    $('fDateWrap').classList.toggle('hidden', F.period !== 'NGAY');
+    $('fMonthYear').classList.toggle('hidden', F.period === 'NGAY');
+    $('fMonthWrap').classList.toggle('hidden', F.period !== 'THANG');
+    setSeg($('periodSwitch'), 'period', F.period);
+  }
+  $('periodSwitch').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; F.period = b.dataset.period; applyPeriod(); });
+  $('fTypeSwitch').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; F.type = b.dataset.ftype; setSeg($('fTypeSwitch'), 'ftype', F.type); });
+  (function initMonths() {
+    const s = $('fMonth'); for (let m = 1; m <= 12; m++) s.appendChild(el('option', { value: String(m), text: 'Tháng ' + m }));
+  })();
+  function enterFilter(ctx) {
+    state.mode = ctx.mode === 'report' ? 'report' : 'search';
+    const d = new Date();
+    F.period = 'NGAY'; F.type = 'THU';
+    $('fDate').value = todayStr(); $('fMonth').value = String(d.getMonth() + 1); $('fYear').value = String(d.getFullYear());
+    applyPeriod(); setSeg($('fTypeSwitch'), 'ftype', 'THU');
+    pickFilter.reset(); setMsg('filterMsg', '');
+    $('runFilter').textContent = state.mode === 'report' ? 'Xem báo cáo' : 'Tìm kiếm';
+    ensureCustomers();
+  }
+  function filterParams() {
+    const p = { period: F.period, customerId: pickFilter.value && pickFilter.value !== 'ALL' ? pickFilter.value.id : 'ALL' };
+    if (F.period === 'NGAY') p.date = $('fDate').value;
+    else { p.year = Number($('fYear').value); if (F.period === 'THANG') p.month = Number($('fMonth').value); }
+    return p;
+  }
+  $('runFilter').addEventListener('click', async () => {
+    setMsg('filterMsg', '');
+    const p = filterParams();
+    if (F.period === 'NGAY' && !p.date) { setMsg('filterMsg', 'Vui lòng chọn ngày.', true); return; }
+    if (F.period !== 'NGAY' && !(p.year >= 2000 && p.year <= 2100)) { setMsg('filterMsg', 'Năm không hợp lệ.', true); return; }
+    if (pickFilter.value === null) { setMsg('filterMsg', 'Chọn "Tất cả khách hàng" hoặc một khách hàng trong danh sách gợi ý.', true); return; }
+    p.type = F.type;
+    const ok = await runQuery(p, 'filterMsg');
+    if (ok) nav.go('result', { mode: state.mode });
   });
 
-  /* ---------- Báo cáo ---------- */
-  function syncPeriodFields() {
-    const p = $('reportPeriod').value;
-    $('monthWrap').classList.toggle('hidden', p !== 'THANG');
-    $('quarterWrap').classList.toggle('hidden', p !== 'QUY');
+  /* ---------- Màn hình kết quả: lưới như Excel ---------- */
+  async function runQuery(params, msgId) {
+    const r = await guard(() => api('report', params), msgId);
+    if (!r) return false;
+    state.last = { params: params, data: r };
+    renderResult();
+    return true;
   }
-  $('reportPeriod').addEventListener('change', syncPeriodFields);
-  syncPeriodFields();
-
-  function reportParams() {
-    return { type: $('reportType').value, period: $('reportPeriod').value, year: $('reportYear').value, month: $('reportMonth').value, quarter: $('reportQuarter').value };
-  }
-  async function runReport() {
-    const r = await api('report', reportParams());
-    const box = $('reportResult');
-    box.classList.remove('hidden');
-    box.replaceChildren(el('b', '', r.type + ' – ' + r.label), el('div', 'total', money(r.total)), el('p', 'muted small', r.count + ' giao dịch hiệu lực (không gồm giao dịch đã hủy)'));
-    const list = el('div', 'list');
-    r.rows.slice(0, 50).forEach(x => {
-      const it = el('div', 'item'), top = el('div', 'top');
-      top.append(el('span', 'name', x.customer), el('span', 'amt ' + r.type.toLowerCase(), money(x.amount)));
-      it.append(top, el('div', 'sub', vnDate(x.date) + ' · ' + x.purpose));
-      list.append(it);
+  function renderResult() {
+    const L = state.last; if (!L) return;
+    const d = L.data;
+    $('resTitle').textContent = d.label;
+    $('resCustomer').textContent = d.customerName ? 'Khách hàng: ' + d.customerName : 'Tất cả khách hàng';
+    $('rThu').textContent = money(d.thu.amount); $('rThuN').textContent = d.thu.count + ' GD';
+    $('rChi').textContent = money(d.chi.amount); $('rChiN').textContent = d.chi.count + ' GD';
+    $('rBal').textContent = money(d.balance);
+    setSeg($('resTypeSwitch'), 'rtype', d.type);
+    const report = state.mode === 'report';
+    $('exportBar').classList.toggle('hidden', !report);
+    $('resHint').textContent = (d.type === 'THU' ? 'Chi tiết THU' : 'Chi tiết CHI') + ' · ' + d.count + ' giao dịch' + (!report && isAdmin() ? ' · Chạm vào dòng để sửa/hủy' : '');
+    const g = $('grid'); clear(g);
+    const th = el('tr'); ['STT', 'Ngày', 'Khách hàng', 'SĐT', 'Mục đích', 'Nhóm', 'Số tiền', 'Ghi chú'].forEach(h => th.appendChild(el('th', { text: h })));
+    g.appendChild(el('thead', null, [th]));
+    const tb = el('tbody');
+    if (!d.rows.length) tb.appendChild(el('tr', { class: 'empty-row' }, [el('td', { colspan: '8', text: 'Không có giao dịch nào trong kỳ này.' })]));
+    d.rows.forEach((t, i) => {
+      const tr = el('tr', null, [
+        el('td', { class: 'c', text: String(i + 1) }), el('td', { class: 'c', text: vnDate(t.date) }),
+        el('td', { class: 'wrap', text: t.customer }), el('td', { class: 'c', text: t.phone }),
+        el('td', { class: 'wrap', text: t.purpose }), el('td', { class: 'wrap', text: t.group }),
+        el('td', { class: 'r amt', text: money(t.amount) }), el('td', { class: 'wrap', text: t.note })
+      ]);
+      if (!report && isAdmin()) { tr.className = 'clickable'; tr.addEventListener('click', () => openEdit(t, d.type)); }
+      tb.appendChild(tr);
     });
-    box.append(list);
-    if (r.rows.length > 50) box.append(el('p', 'muted small center', 'Hiển thị 50/' + r.rows.length + ' dòng đầu. Tải PDF/Excel để xem đầy đủ.'));
+    g.appendChild(tb);
+    g.appendChild(el('tfoot', null, [el('tr', null, [
+      el('td', { colspan: '6', text: 'TỔNG ' + (d.type === 'THU' ? 'THU' : 'CHI') + ' (' + d.count + ' giao dịch)' }),
+      el('td', { class: 'r', text: money(d.total) }), el('td', { text: '' })
+    ])]));
+    g.className = 'grid ' + (d.type === 'THU' ? 'income' : 'expense');
   }
-  $('runReport').addEventListener('click', () => guard(runReport));
+  $('resTypeSwitch').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b || !state.last) return;
+    const t = b.dataset.rtype; if (t === state.last.data.type) return;
+    await runQuery(Object.assign({}, state.last.params, { type: t }));
+  });
 
-  function download(name, mime, b64) {
-    const bin = atob(b64), bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
-    const a = document.createElement('a');
-    a.href = url; a.download = name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  /* ---------- Sửa / hủy giao dịch (chỉ quản trị, mở từ kết quả tìm kiếm) ---------- */
+  function openEdit(t, type) {
+    $('editId').value = t.id; $('editType').value = type; $('editDate').value = t.date;
+    $('editPurpose').value = t.purpose; $('editAmount').value = String(t.amount).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    $('editNote').value = t.note;
+    fillSelect($('editGroup'), type === 'CHI' ? state.meta.groupsChi : state.meta.groupsThu, t.group || '');
+    fillMethods($('editMethod'), t.method || '');
+    setMsg('editMsg', ''); openDialog($('editDialog'));
   }
-  function exportFile(format) {
-    guard(async () => {
-      await runReport();
-      const f = await api('exportReport', Object.assign(reportParams(), { format: format }), { timeout: window.APP_CONFIG.EXPORT_TIMEOUT_MS });
-      download(f.name, f.mime, f.base64);
-      toast('Đã tạo file ' + f.name);
-    });
-  }
-  $('exportPdf').addEventListener('click', () => exportFile('PDF'));
-  $('exportXlsx').addEventListener('click', () => exportFile('XLSX'));
+  $('editDialog').addEventListener('click', e => { if (e.target === $('editDialog')) closeDialog($('editDialog')); });
+  $('editForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const amount = amountVal($('editAmount'));
+    if (!amount) { setMsg('editMsg', 'Số tiền không hợp lệ.', true); return; }
+    const r = await guard(() => api('updateTransaction', {
+      id: $('editId').value, type: $('editType').value, date: $('editDate').value, purpose: $('editPurpose').value.trim(),
+      group: $('editGroup').value, amount: amount, method: $('editMethod').value, note: $('editNote').value.trim()
+    }), 'editMsg');
+    if (r) { closeDialog($('editDialog')); toast('Đã cập nhật'); await runQuery(state.last.params); }
+  });
+  $('cancelTxBtn').addEventListener('click', async () => {
+    if (!confirm('Hủy giao dịch này? Giao dịch bị hủy sẽ không còn được tính vào tổng.')) return;
+    const r = await guard(() => api('cancelTransaction', { id: $('editId').value, type: $('editType').value }), 'editMsg');
+    if (r) { closeDialog($('editDialog')); toast('Đã hủy giao dịch'); await runQuery(state.last.params); }
+  });
 
-  /* ---------- Danh sách khách hàng ---------- */
-  let custOffset = 0;
-  async function loadCustomers(reset) {
-    if (reset) custOffset = 0;
-    const r = await api('listCustomers', { query: $('customerFilter').value, offset: custOffset, limit: 50 });
-    const list = $('customerList');
-    if (reset) list.replaceChildren();
-    r.rows.forEach(c => {
-      const it = el('div', 'item');
-      it.append(el('div', 'name', c.name), el('div', 'sub', c.phone + (c.address ? ' · ' + c.address : '')), el('div', 'sub', c.id));
-      list.append(it);
-    });
-    if (reset && !r.rows.length) list.append(el('div', 'empty', 'Chưa có khách hàng'));
+  /* ---------- Xuất PDF / Excel và hỏi nơi lưu ---------- */
+  function b64ToBlob(b64, mime) {
+    const bin = atob(b64), arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: mime });
+  }
+  async function doExport(format) {
+    if (!state.last) return;
+    const r = await guard(() => api('exportReport', Object.assign({}, state.last.params, { format: format }), { timeout: CFG.EXPORT_TIMEOUT_MS }), 'resHint');
+    if (!r) return;
+    state.file = { name: r.name, blob: b64ToBlob(r.base64, r.mime), mime: r.mime };
+    $('saveName').textContent = r.name;
+    $('saveHint').textContent = 'Chạm "Lưu về máy" để chọn nơi lưu (trên iPhone: chọn "Lưu vào Tệp").';
+    openDialog($('saveDialog'));
+  }
+  $('exportPdf').addEventListener('click', () => doExport('PDF'));
+  $('exportXlsx').addEventListener('click', () => doExport('XLSX'));
+  async function saveFile() {
+    const f = state.file; if (!f) return;
+    const ext = f.name.split('.').pop();
+    try {
+      if (window.showSaveFilePicker) {
+        const h = await window.showSaveFilePicker({ suggestedName: f.name, types: [{ description: ext.toUpperCase(), accept: { [f.mime]: ['.' + ext] } }] });
+        const w = await h.createWritable(); await w.write(f.blob); await w.close(); toast('Đã lưu file'); return;
+      }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    try {
+      const file = new File([f.blob], f.name, { type: f.mime });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: f.name }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    const url = URL.createObjectURL(f.blob), a = el('a', { href: url, download: f.name });
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast('Đã tải file xuống');
+  }
+  $('saveBtn').addEventListener('click', saveFile);
+  $('viewBtn').addEventListener('click', () => {
+    if (!state.file) return;
+    const url = URL.createObjectURL(state.file.blob); window.open(url, '_blank'); setTimeout(() => URL.revokeObjectURL(url), 120000);
+  });
+  $('saveDialog').addEventListener('click', e => { if (e.target === $('saveDialog')) closeDialog($('saveDialog')); });
+
+  /* ---------- Khách hàng ---------- */
+  let custTimer = 0;
+  async function loadCustomers(append) {
+    if (!append) { state.custOffset = 0; }
+    const r = await guard(() => api('listCustomers', { query: state.custQuery, offset: state.custOffset, limit: 100 }));
+    if (!r) return;
+    const box = $('customerList'); if (!append) clear(box);
+    if (!r.rows.length && !append) box.appendChild(el('div', { class: 'empty', text: 'Chưa có khách hàng phù hợp.' }));
+    r.rows.forEach(c => box.appendChild(el('div', { class: 'item' }, [
+      el('div', { class: 'top' }, [el('span', { class: 'name', text: c.name }), el('span', { class: 'badge', text: c.phone })]),
+      el('div', { class: 'sub', text: [c.address, c.note].filter(Boolean).join(' · ') })
+    ])));
+    state.custOffset = r.offset + r.rows.length;
     $('moreCustomers').classList.toggle('hidden', !r.hasMore);
-    custOffset += r.rows.length;
   }
-  $('customerFilter').addEventListener('input', debounce(() => guard(() => loadCustomers(true), { silent: true }), 300));
-  $('moreCustomers').addEventListener('click', () => guard(() => loadCustomers(false)));
+  $('customerFilter').addEventListener('input', e => { clearTimeout(custTimer); custTimer = setTimeout(() => { state.custQuery = e.target.value; loadCustomers(false); }, 300); });
+  $('moreCustomers').addEventListener('click', () => loadCustomers(true));
+  $('addCustomer').addEventListener('click', () => { $('customerForm').reset(); setMsg('customerMsg', ''); openDialog($('customerDialog')); });
+  $('customerDialog').addEventListener('click', e => { if (e.target === $('customerDialog')) closeDialog($('customerDialog')); });
+  $('customerForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const r = await guard(() => api('createCustomer', { name: $('newName').value.trim(), phone: $('newPhone').value.trim(), address: $('newAddress').value.trim(), note: $('newNote').value.trim() }), 'customerMsg');
+    if (!r) return;
+    closeDialog($('customerDialog')); toast('Đã thêm khách hàng');
+    await ensureCustomers(true);
+    if (nav.cur().name === 'add') { const c = state.customers.find(x => x.id === r.customer.id); if (c) pickAdd.set(c); }
+    if (nav.cur().name === 'customers') loadCustomers(false);
+  });
 
-  /* ---------- Tài khoản (ADMIN) ---------- */
+  /* ---------- Tài khoản (quản trị) ---------- */
   async function loadUsers() {
-    const r = await api('adminListUsers');
-    const list = $('userList');
-    list.replaceChildren();
+    const r = await guard(() => api('adminListUsers')); if (!r) return;
+    const box = $('userList'); clear(box);
     r.rows.forEach(u => {
-      const it = el('div', 'item'), top = el('div', 'top');
-      top.append(el('span', 'name', u.name || u.phone), el('span', 'badge' + (u.status === 'ACTIVE' ? '' : ' warn'), u.status === 'ACTIVE' ? u.role : 'ĐÃ KHÓA'));
-      const acts = el('div', 'row2');
-      const lock = el('button', 'btn outline small', u.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa');
-      lock.type = 'button';
-      lock.addEventListener('click', () => guard(async () => { await api('adminSetUser', { phone: u.phone, status: u.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE' }); await loadUsers(); }));
-      const reset = el('button', 'btn outline small', 'Đặt lại mật khẩu');
-      reset.type = 'button';
-      reset.addEventListener('click', () => {
-        if (!window.confirm('Đặt lại mật khẩu cho ' + (u.name || u.phone) + '?')) return;
-        guard(async () => { const r2 = await api('adminResetPassword', { phone: u.phone }); showInfo('Mật khẩu tạm', u.phone + ' → ' + r2.tempPassword + '\nHãy gửi riêng cho người dùng; họ phải đổi ở lần đăng nhập đầu.'); });
+      const locked = u.status !== 'ACTIVE';
+      const actions = el('div', { class: 'row2' }, [
+        el('button', { type: 'button', class: 'btn outline small', text: locked ? 'Mở khóa' : 'Khóa' }),
+        el('button', { type: 'button', class: 'btn outline small', text: 'Cấp lại mật khẩu' })
+      ]);
+      actions.children[0].addEventListener('click', async () => {
+        const ok = await guard(() => api('adminSetUser', { phone: u.phone, status: locked ? 'ACTIVE' : 'LOCKED' }));
+        if (ok) loadUsers();
       });
-      acts.append(lock, reset);
-      it.append(top, el('div', 'sub', u.phone + (u.mustChange ? ' · chờ đổi mật khẩu' : '')), acts);
-      list.append(it);
+      actions.children[1].addEventListener('click', async () => {
+        if (!confirm('Cấp lại mật khẩu tạm cho ' + u.name + '?')) return;
+        const x = await guard(() => api('adminResetPassword', { phone: u.phone }));
+        if (x) showInfo('Mật khẩu tạm', u.name + ' (' + u.phone + ')\nMật khẩu tạm: ' + x.tempPassword + '\nNgười dùng phải đổi mật khẩu khi đăng nhập.');
+      });
+      box.appendChild(el('div', { class: 'item' }, [
+        el('div', { class: 'top' }, [el('span', { class: 'name', text: u.name }), el('span', { class: 'badge' + (locked ? ' warn' : ''), text: locked ? 'Đã khóa' : (u.role === 'ADMIN' ? 'Quản trị' : 'Nhân viên') })]),
+        el('div', { class: 'sub', text: u.phone + (u.mustChange ? ' · chờ đổi mật khẩu' : '') }), actions
+      ]));
     });
   }
-  $('addUser').addEventListener('click', () => { setMsg('userMsg', ''); $('userDialog').showModal(); });
-  $('userForm').addEventListener('submit', e => {
-    e.preventDefault();
-    guard(async () => {
-      const r = await api('adminCreateUser', { phone: $('uPhone').value, name: $('uName').value, role: $('uRole').value });
-      $('userDialog').close();
-      $('userForm').reset();
-      showInfo('Tài khoản đã tạo', 'Mật khẩu tạm: ' + r.tempPassword + '\nChỉ hiển thị một lần. Người dùng sẽ phải đổi mật khẩu khi đăng nhập lần đầu.');
-      await loadUsers();
-    }, { msgId: 'userMsg' });
+  function showInfo(title, body) { $('infoTitle').textContent = title; $('infoBody').textContent = body; openDialog($('infoDialog')); }
+  $('infoDialog').addEventListener('click', e => { if (e.target === $('infoDialog') || e.target.closest('[data-close]')) closeDialog($('infoDialog')); });
+  $('addUser').addEventListener('click', () => { $('userForm').reset(); setMsg('userMsg', ''); openDialog($('userDialog')); });
+  $('userDialog').addEventListener('click', e => { if (e.target === $('userDialog')) closeDialog($('userDialog')); });
+  $('userForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const r = await guard(() => api('adminCreateUser', { phone: $('uPhone').value.trim(), name: $('uName').value.trim(), role: $('uRole').value }), 'userMsg');
+    if (!r) return;
+    closeDialog($('userDialog'));
+    showInfo('Đã tạo tài khoản', $('uName').value.trim() + ' (' + $('uPhone').value.trim() + ')\nMật khẩu tạm: ' + r.tempPassword + '\nNgười dùng phải đổi mật khẩu khi đăng nhập lần đầu.');
+    loadUsers();
   });
 
   /* ---------- Đổi mật khẩu ---------- */
+  let pwForced = false;
   function openPassword(forced) {
-    state.forcePassword = !!forced;
+    pwForced = !!forced;
+    $('passwordForm').reset(); setMsg('passwordMsg', ''); hidePasswords();
     $('passwordForced').classList.toggle('hidden', !forced);
     $('passwordCancel').classList.toggle('hidden', !!forced);
-    $('passwordTitle').textContent = forced ? 'Đổi mật khẩu bắt buộc' : 'Đổi mật khẩu';
-    setMsg('passwordMsg', '');
-    if (!$('passwordDialog').open) $('passwordDialog').showModal();
+    $('passwordTitle').textContent = 'Đổi mật khẩu';
+    openDialog($('passwordDialog'));
   }
   $('changePwBtn').addEventListener('click', () => openPassword(false));
-  $('passwordDialog').addEventListener('cancel', e => { if (state.forcePassword) e.preventDefault(); });
-  $('passwordForm').addEventListener('submit', e => {
-    e.preventDefault();
-    guard(async () => {
-      await api('changePassword', { oldPassword: $('oldPassword').value, newPassword: $('newPasswordInput').value });
-      Session.user.mustChange = false; Session.save();
-      state.forcePassword = false;
-      $('passwordForm').reset();
-      hidePasswords();
-      $('passwordDialog').close();
-      toast('Đã đổi mật khẩu');
-      await enterApp();
-    }, { msgId: 'passwordMsg' });
+  $('passwordCancel').addEventListener('click', () => closeDialog($('passwordDialog')));
+  $('passwordDialog').addEventListener('cancel', e => { if (pwForced) e.preventDefault(); });
+  $('passwordForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const np = $('newPasswordInput').value;
+    if (np.length < 8) { setMsg('passwordMsg', 'Mật khẩu mới tối thiểu 8 ký tự.', true); return; }
+    const r = await guard(() => api('changePassword', { oldPassword: $('oldPassword').value, newPassword: np }), 'passwordMsg');
+    if (r) { pwForced = false; closeDialog($('passwordDialog')); if (Session.user) { Session.user.mustChange = false; Session.save(); } toast('Đã đổi mật khẩu'); }
   });
 
-  /* ---------- Khởi động ---------- */
+  /* ---------- Hook khi vào màn hình ---------- */
+  const ENTER = {
+    home: () => { loadHome(); },
+    add: enterAdd,
+    filter: enterFilter,
+    customers: () => { state.custQuery = ''; $('customerFilter').value = ''; loadCustomers(false); },
+    users: () => { loadUsers(); }
+  };
+
+  /* ---------- Đăng nhập / vào ứng dụng ---------- */
+  function toLogin(msg) {
+    Session.clear();
+    ['passwordDialog', 'editDialog', 'customerDialog', 'userDialog', 'saveDialog', 'infoDialog'].forEach(i => closeDialog($(i)));
+    $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden');
+    $('password').value = ''; hidePasswords(); setMsg('loginMsg', msg || '', !!msg);
+    state.customers = []; state.customersLoaded = false; state.last = null; state.file = null;
+  }
+  async function enterApp() {
+    const u = Session.user || {};
+    $('userName').textContent = u.name || ''; $('userRole').textContent = u.role === 'ADMIN' ? 'Quản trị' : 'Nhân viên';
+    $('helloName').textContent = u.name || '';
+    document.querySelectorAll('.admin-only').forEach(n => n.classList.toggle('hidden', u.role !== 'ADMIN'));
+    $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden');
+    $('versionInfo').textContent = 'Phiên bản ' + CFG.FRONTEND_VERSION + ' · đăng nhập giữ ' + CFG.SESSION_MINUTES + ' phút';
+    nav.reset();
+    if (u.mustChange) openPassword(true);
+    try { const m = await api('meta'); state.meta = { groupsThu: m.groupsThu, groupsChi: m.groupsChi, methods: m.methods }; } catch (e) { handleError(e); }
+    ensureCustomers(true);
+  }
+  $('loginForm').addEventListener('submit', async ev => {
+    ev.preventDefault(); setMsg('loginMsg', '');
+    $('loginBtn').disabled = true;
+    const r = await guard(() => api('login', { phone: $('phone').value.trim(), password: $('password').value }), 'loginMsg');
+    $('loginBtn').disabled = false;
+    if (r) { Session.set(r.token, r.user); $('password').value = ''; enterApp(); }
+  });
+  $('logoutBtn').addEventListener('click', async () => {
+    busy(true); try { await api('logout'); } catch (e) { /* bỏ qua */ } busy(false);
+    toLogin('');
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Session.token && Session.expired()) toLogin('Phiên đăng nhập 60 phút đã hết. Vui lòng đăng nhập lại.');
+  });
+
   async function checkApi() {
-    const cfg = window.APP_CONFIG, warn = $('apiWarn');
-    if (!cfg.API_URL) { warn.textContent = 'Chưa cấu hình API_URL trong assets/js/config.js.'; warn.classList.remove('hidden'); return; }
     try {
       const p = await api('ping');
-      $('versionInfo').textContent = 'Giao diện ' + cfg.FRONTEND_VERSION + ' · Máy chủ ' + p.version;
-      if (p.apiMajor !== cfg.EXPECTED_API_MAJOR) {
-        warn.textContent = 'Phiên bản giao diện (' + cfg.FRONTEND_VERSION + ') không khớp máy chủ (' + p.version + '). Hãy cập nhật cả GitHub và Apps Script.';
-        warn.classList.remove('hidden');
+      if (p.apiMajor !== CFG.EXPECTED_API_MAJOR) {
+        const w = $('apiWarn'); w.textContent = 'Phiên bản Apps Script (' + p.version + ') chưa khớp giao diện. Hãy dán Code.gs mới và Deploy → New version.'; w.classList.remove('hidden');
       }
-    } catch (e) { warn.textContent = e.message; warn.classList.remove('hidden'); }
+    } catch (e) { const w = $('apiWarn'); w.textContent = e.message; w.classList.remove('hidden'); }
   }
 
   async function start() {
-    Session.load();
     checkApi();
-    if (!Session.token) return;
-    busy(true);
-    try {
-      const r = await api('me');
-      Session.user = r.user; Session.save();
-      await enterApp();
-    } catch (e) { toLogin(''); }
-    finally { busy(false); }
+    if (Session.load()) {
+      busy(true);
+      try { const r = await api('me'); Session.user = r.user; Session.save(); busy(false); await enterApp(); return; }
+      catch (e) { busy(false); if (e.code !== 'AUTH' && e.code !== 'NETWORK' && e.code !== 'MUST_CHANGE') { /* tiếp tục về đăng nhập */ } if (e.code === 'MUST_CHANGE') { await enterApp(); return; } Session.clear(); }
+    }
+    $('loginView').classList.remove('hidden'); $('appView').classList.add('hidden');
   }
   start();
-
 })();
