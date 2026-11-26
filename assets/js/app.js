@@ -96,8 +96,26 @@
   }));
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 
+  /* ---------- Nút con mắt hiện/ẩn mật khẩu ---------- */
+  function hidePasswords() {
+    document.querySelectorAll('[data-eye]').forEach(b => {
+      const i = b.parentElement.querySelector('input');
+      i.type = 'password';
+      b.setAttribute('aria-pressed', 'false');
+      b.setAttribute('aria-label', 'Hiện mật khẩu');
+    });
+  }
+  document.querySelectorAll('[data-eye]').forEach(b => b.addEventListener('click', () => {
+    const i = b.parentElement.querySelector('input'), show = i.type === 'password';
+    i.type = show ? 'text' : 'password';
+    b.setAttribute('aria-pressed', String(show));
+    b.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+    i.focus();
+  }));
+
   /* ---------- Đăng nhập / phiên ---------- */
   function toLogin(message) {
+    hidePasswords();
     Session.clear();
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
     $('appView').classList.add('hidden');
@@ -432,6 +450,7 @@
       Session.user.mustChange = false; Session.save();
       state.forcePassword = false;
       $('passwordForm').reset();
+      hidePasswords();
       $('passwordDialog').close();
       toast('Đã đổi mật khẩu');
       await enterApp();

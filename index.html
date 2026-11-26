@@ -29,7 +29,7 @@
         <input id="phone" type="tel" inputmode="tel" autocomplete="username" autocapitalize="none" required>
       </label>
       <label>Mật khẩu
-        <input id="password" type="password" autocomplete="current-password" required>
+        <div class="pw"><input id="password" type="password" autocomplete="current-password" required><button type="button" class="eye" data-eye aria-label="Hiện mật khẩu" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg></button></div>
       </label>
       <button class="btn primary full" id="loginBtn">Đăng nhập</button>
       <p id="loginMsg" class="message" role="alert"></p>
@@ -211,8 +211,8 @@
   <form id="passwordForm" class="form">
     <h2 id="passwordTitle">Đổi mật khẩu</h2>
     <p class="muted small hidden" id="passwordForced">Tài khoản của bạn cần đổi mật khẩu trước khi tiếp tục.</p>
-    <label><span>Mật khẩu hiện tại</span><input id="oldPassword" type="password" autocomplete="current-password" required></label>
-    <label><span>Mật khẩu mới (tối thiểu 12 ký tự)</span><input id="newPasswordInput" type="password" autocomplete="new-password" minlength="12" required></label>
+    <label><span>Mật khẩu hiện tại</span><div class="pw"><input id="oldPassword" type="password" autocomplete="current-password" required><button type="button" class="eye" data-eye aria-label="Hiện mật khẩu" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg></button></div></label>
+    <label><span>Mật khẩu mới (tối thiểu 8 ký tự)</span><div class="pw"><input id="newPasswordInput" type="password" autocomplete="new-password" minlength="8" required><button type="button" class="eye" data-eye aria-label="Hiện mật khẩu" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg></button></div></label>
     <button class="btn primary full">Đổi mật khẩu</button>
     <button type="button" class="btn ghost full" id="passwordCancel" data-close>Đóng</button>
     <p id="passwordMsg" class="message" role="alert"></p>
