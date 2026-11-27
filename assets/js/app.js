@@ -298,13 +298,14 @@
     $('txSave').textContent = chi ? 'Lưu khoản chi' : 'Lưu khoản thu';
     $('txSave').className = 'btn full ' + (chi ? 'danger' : 'primary');
     const opts = PURPOSES[state.addType], ps = $('purposeSel');
-    clear(ps); ps.appendChild(el('option', { value: '', text: '— Chọn mục đích —' }));
-    opts.forEach(o => ps.appendChild(el('option', { value: o, text: isOther(o) ? o + ' (tự điền nội dung)' : o })));
+    clear(ps);
+    opts.forEach((o, i) => ps.appendChild(el('option', { value: o, text: (isOther(o) ? o + ' (tự điền nội dung)' : o) + (i === 0 ? ' (mặc định)' : '') })));
+    ps.value = opts[0];
     $('purposeOtherWrap').classList.add('hidden'); $('amountWords').textContent = '';
     fillMethods($('method'));
     $('txDate').value = todayStr();
     ['purpose', 'amount', 'note'].forEach(i => { $(i).value = ''; });
-    $('purposeSel').value = '';
+    $('purposeSel').value = PURPOSES[state.addType][0];
     pickAdd.reset(); setMsg('txMsg', '');
     ensureCustomers();
   }
@@ -314,8 +315,7 @@
     if (!cust || cust === 'ALL') { setMsg('txMsg', 'Vui lòng chọn khách hàng từ danh sách gợi ý.', true); pickAdd.focus(); return; }
     const amount = amountVal($('amount'));
     if (!amount) { setMsg('txMsg', 'Vui lòng nhập số tiền hợp lệ.', true); return; }
-    const type = state.addType, sel = $('purposeSel').value, other = $('purpose').value.trim();
-    if (!sel) { setMsg('txMsg', 'Vui lòng chọn mục đích.', true); $('purposeSel').focus(); return; }
+    const type = state.addType, sel = $('purposeSel').value || PURPOSES[state.addType][0], other = $('purpose').value.trim();
     if (isOther(sel) && !other) { setMsg('txMsg', 'Vui lòng tự điền nội dung cho mục "' + sel + '".', true); $('purpose').focus(); return; }
     $('txSave').disabled = true;
     const r = await guard(() => api('createTransaction', {
@@ -516,12 +516,19 @@
   $('moreCustomers').addEventListener('click', () => loadCustomers(true));
   $('addCustomer').addEventListener('click', () => openCustomerDialog(null));
   $('customerDialog').addEventListener('click', e => { if (e.target === $('customerDialog')) closeDialog($('customerDialog')); });
+  let custSaving = false;
   $('customerForm').addEventListener('submit', async ev => {
     ev.preventDefault();
     const editing = $('customerId').value;
     const data = { name: $('newName').value.trim(), phone: $('newPhone').value.trim(), address: $('newAddress').value.trim(), note: $('newNote').value.trim() };
     if (editing) data.id = editing;
+    if (custSaving) return;
+    if (!data.name) { setMsg('customerMsg', 'Vui lòng nhập tên khách hàng.', true); return; }
+    const key = norm(data.name).replace(/\s+/g, ' '), dup = state.customers.find(c => c.id !== editing && c._n.replace(/\s+/g, ' ') === key);
+    if (dup) { setMsg('customerMsg', 'Tên "' + dup.name + '" đã tồn tại. Không thể lưu trùng tên.', true); $('newName').focus(); return; }
+    custSaving = true; const sb = $('customerForm').querySelector('button.primary'); sb.disabled = true;
     const r = await guard(() => api(editing ? 'updateCustomer' : 'createCustomer', data), 'customerMsg');
+    custSaving = false; sb.disabled = false;
     if (!r) return;
     closeDialog($('customerDialog')); toast(editing ? 'Đã cập nhật khách hàng' : 'Đã thêm khách hàng');
     await ensureCustomers(true);
@@ -585,8 +592,14 @@
   }
   $('addUser').addEventListener('click', () => openUserDialog(null));
   $('userDialog').addEventListener('click', e => { if (e.target === $('userDialog')) closeDialog($('userDialog')); });
+  let userSaving = false;
   $('userForm').addEventListener('submit', async ev => {
     ev.preventDefault();
+    if (userSaving) return;
+    userSaving = true; const ub = $('userSubmit'); ub.disabled = true;
+    try { await submitUser(); } finally { userSaving = false; ub.disabled = false; }
+  });
+  async function submitUser() {
     if ($('uEditing').value) {
       const ok = await guard(() => api('adminUpdateUser', { phone: $('uEditing').value, name: $('uName').value.trim(), role: $('uRole').value }), 'userMsg');
       if (ok) { closeDialog($('userDialog')); toast('Đã cập nhật tài khoản'); loadUsers(); }
@@ -597,7 +610,7 @@
     closeDialog($('userDialog'));
     showInfo('Đã tạo tài khoản', $('uName').value.trim() + ' (' + $('uPhone').value.trim() + ')\nMật khẩu tạm: ' + r.tempPassword + '\nNgười dùng phải đổi mật khẩu khi đăng nhập lần đầu.');
     loadUsers();
-  });
+  }
 
   /* ---------- Đổi mật khẩu ---------- */
   let pwForced = false;
