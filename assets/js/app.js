@@ -103,7 +103,7 @@
     function setChosen(v) {
       P.value = v;
       box.classList.toggle('chosen', !!v);
-      input.value = v === 'ALL' ? '' : v ? v.name + ' – ' + v.phone : input.value;
+      input.value = v === 'ALL' ? '' : v ? v.name + (v.phone ? ' – ' + v.phone : '') : input.value;
       if (v === 'ALL') input.value = '';
     }
     function matches(q) {
@@ -129,7 +129,7 @@
       if (!P.items.length) list.appendChild(el('div', { class: 'combo-note', text: state.customersLoaded ? 'Không có khách hàng phù hợp.' : 'Đang tải danh sách khách hàng…' }));
       P.items.forEach((it, i) => {
         const b = el('button', { type: 'button', class: 'combo-item' + (it === 'ALL' ? ' all' : ''), role: 'option' },
-          it === 'ALL' ? [el('b', { text: 'Tất cả khách hàng' })] : [el('b', { text: it.name }), el('small', { text: it.phone })]);
+          it === 'ALL' ? [el('b', { text: 'Tất cả khách hàng' })] : [el('b', { text: it.name }), el('small', { text: it.phone || '' })]);
         b.addEventListener('pointerdown', ev => ev.preventDefault()); // giữ focus ở ô nhập để bàn phím không tụt
         b.addEventListener('click', () => choose(i));
         list.appendChild(b);
@@ -503,7 +503,7 @@
     if (!r.rows.length && !append) box.appendChild(el('div', { class: 'empty', text: 'Chưa có khách hàng phù hợp.' }));
     r.rows.forEach(c => {
       const it = el('button', { type: 'button', class: 'item' }, [
-        el('div', { class: 'top' }, [el('span', { class: 'name', text: c.name }), el('span', { class: 'badge', text: c.phone })]),
+        el('div', { class: 'top' }, [el('span', { class: 'name', text: c.name }), el('span', { class: 'badge', text: c.phone || 'Chưa có SĐT' })]),
         el('div', { class: 'sub', text: [c.address, c.note].filter(Boolean).join(' · ') || 'Chạm để sửa' })
       ]);
       it.addEventListener('click', () => openCustomerDialog(c));
