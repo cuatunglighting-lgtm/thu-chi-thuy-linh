@@ -59,6 +59,10 @@ input:focus,select:focus{outline:2px solid var(--green2);outline-offset:0;border
 .eye .slash{display:none}
 .eye[aria-pressed="true"] .slash{display:block}
 
+.lunar-pick{display:grid;grid-template-columns:.85fr 1.25fr 1fr;gap:8px}
+.lp-col{display:grid;gap:3px;min-width:0}.lp-col small{font-size:12px;font-weight:600;color:var(--muted)}
+.lp-col select{padding-left:10px;padding-right:26px;background-position:calc(100% - 15px) 20px,calc(100% - 9px) 20px}
+.field>small{font-weight:400}
 .words{display:block;min-height:18px;font-size:14px;font-weight:600;color:var(--green2);overflow-wrap:anywhere}
 
 /* Nút (>=44px cho ngón tay) */

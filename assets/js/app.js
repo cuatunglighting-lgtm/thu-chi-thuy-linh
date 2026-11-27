@@ -181,6 +181,53 @@
   const pickAdd = createPicker($('pickAdd'), {}); pickers.push(pickAdd);
   const pickFilter = createPicker($('pickFilter'), { allowAll: true }); pickers.push(pickFilter);
 
+  /* ---------- Lịch âm: chọn ngày/tháng/năm âm lịch ---------- */
+  const lunarNow = () => Lunar.toLunar(todayStr());
+  function lunarYearList(extra) {
+    const cy = lunarNow().y, out = [];
+    for (let y = cy + 1; y >= 2020; y--) out.push(y);
+    if (extra && out.indexOf(extra) < 0) { out.push(extra); out.sort((p, q) => q - p); }
+    return out;
+  }
+  function fillLunarMonths(sel, y, keep) {
+    clear(sel);
+    const lm = Lunar.leapMonth(y);
+    for (let m = 1; m <= 12; m++) {
+      sel.appendChild(el('option', { value: String(m), text: sel.dataset.compact ? String(m) : 'Tháng ' + m }));
+      if (lm === m) sel.appendChild(el('option', { value: m + 'n', text: (sel.dataset.compact ? '' : 'Tháng ') + m + ' nhuận' }));
+    }
+    if (keep && sel.querySelector('option[value="' + keep + '"]')) sel.value = keep;
+  }
+  const monthVal = sel => ({ m: parseInt(sel.value, 10), leap: /n$/.test(sel.value) });
+  function lunarPicker(hidden) {
+    const sy = el('select', { 'aria-label': 'Năm âm lịch' }), sm = el('select', { 'aria-label': 'Tháng âm lịch', 'data-compact': '1' }), sd = el('select', { 'aria-label': 'Ngày âm lịch' });
+    const info = el('small', { class: 'muted' });
+    const col = (t, s) => el('div', { class: 'lp-col' }, [el('small', { text: t }), s]);
+    const wrap = el('div', { class: 'lunar-pick' }, [col('Ngày', sd), col('Tháng', sm), col('Năm', sy)]);
+    hidden.parentNode.appendChild(wrap); hidden.parentNode.appendChild(info);
+    let iso = '';
+    const fillDays = keep => {
+      const y = Number(sy.value), mv = monthVal(sm), n = Lunar.monthLength(mv.m, y, mv.leap);
+      clear(sd); for (let d = 1; d <= n; d++) sd.appendChild(el('option', { value: String(d), text: String(d) }));
+      sd.value = String(Math.min(keep || 1, n));
+    };
+    const read = () => {
+      const mv = monthVal(sm); iso = Lunar.toSolar(Number(sd.value), mv.m, Number(sy.value), mv.leap);
+      info.textContent = iso ? 'Dương lịch: ' + vnDate(iso) : '';
+    };
+    const set = v => {
+      const l = Lunar.toLunar(v) || lunarNow();
+      clear(sy); lunarYearList(l.y).forEach(y => sy.appendChild(el('option', { value: String(y), text: String(y) }))); sy.value = String(l.y);
+      fillLunarMonths(sm, l.y, l.m + (l.leap ? 'n' : '')); fillDays(l.d); read();
+    };
+    sy.addEventListener('change', () => { const keep = sm.value; fillLunarMonths(sm, Number(sy.value), keep); fillDays(Number(sd.value)); read(); });
+    sm.addEventListener('change', () => { fillDays(Number(sd.value)); read(); });
+    sd.addEventListener('change', read);
+    Object.defineProperty(hidden, 'value', { configurable: true, get: () => iso, set: v => set(v || todayStr()) });
+    set(todayStr());
+  }
+  ['txDate', 'fDate', 'editDate'].forEach(id => lunarPicker($(id)));
+
   /* ---------- Mục đích thu/chi (thay cho ô Nhóm) ---------- */
   const PURPOSES = {
     THU: ['Thu tiết kiệm ngày', 'Thu bổ sung', 'Thu nợ', 'Thu khác'],
@@ -221,8 +268,8 @@
 
   /* ---------- Trang chủ ---------- */
   function monthRange() {
-    const d = new Date(), y = d.getFullYear(), m = d.getMonth() + 1;
-    return { start: y + '-' + pad(m) + '-01', end: y + '-' + pad(m) + '-' + pad(new Date(y, m, 0).getDate()), label: 'THÁNG ' + m + '/' + y };
+    const l = lunarNow(), r = Lunar.monthRange(l.y, l.m, l.leap);
+    return { start: r.s, end: r.e, label: 'THÁNG ' + l.m + (l.leap ? ' NHUẬN' : '') + '/' + l.y + ' ÂM LỊCH' };
   }
   async function loadHome() {
     const r = monthRange(); $('homePeriod').textContent = r.label;
@@ -300,17 +347,15 @@
   $('periodSwitch').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; F.period = b.dataset.period; applyPeriod(); });
   $('fTypeSwitch').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; F.type = b.dataset.ftype; setSeg($('fTypeSwitch'), 'ftype', F.type); });
   (function initYears() {
-    const s = $('fYear'), cy = new Date().getFullYear();
-    for (let y = cy + 1; y >= 2020; y--) s.appendChild(el('option', { value: String(y), text: 'Năm ' + y }));
-  })();
-  (function initMonths() {
-    const s = $('fMonth'); for (let m = 1; m <= 12; m++) s.appendChild(el('option', { value: String(m), text: 'Tháng ' + m }));
+    const s = $('fYear'); lunarYearList().forEach(y => s.appendChild(el('option', { value: String(y), text: 'Năm ' + y })));
+    fillLunarMonths($('fMonth'), Number(s.value));
+    s.addEventListener('change', () => fillLunarMonths($('fMonth'), Number(s.value), $('fMonth').value));
   })();
   function enterFilter(ctx) {
     state.mode = ctx.mode === 'report' ? 'report' : 'search';
-    const d = new Date();
+    const l = lunarNow();
     F.period = 'NGAY'; F.type = 'THU';
-    $('fDate').value = todayStr(); $('fMonth').value = String(d.getMonth() + 1); $('fYear').value = String(d.getFullYear());
+    $('fDate').value = todayStr(); $('fYear').value = String(l.y); fillLunarMonths($('fMonth'), l.y, l.m + (l.leap ? 'n' : ''));
     applyPeriod(); setSeg($('fTypeSwitch'), 'ftype', 'THU');
     pickFilter.reset(); setMsg('filterMsg', '');
     $('runFilter').textContent = state.mode === 'report' ? 'Xem báo cáo' : 'Tìm kiếm';
@@ -319,7 +364,7 @@
   function filterParams() {
     const p = { period: F.period, customerId: pickFilter.value && pickFilter.value !== 'ALL' ? pickFilter.value.id : 'ALL' };
     if (F.period === 'NGAY') p.date = $('fDate').value;
-    else { p.year = Number($('fYear').value); if (F.period === 'THANG') p.month = Number($('fMonth').value); }
+    else { p.year = Number($('fYear').value); if (F.period === 'THANG') { const mv = monthVal($('fMonth')); p.month = mv.m; p.leap = mv.leap; } }
     return p;
   }
   $('runFilter').addEventListener('click', async () => {
@@ -354,13 +399,13 @@
     $('exportBar').classList.toggle('hidden', !report);
     $('resHint').textContent = (d.type === 'THU' ? 'Chi tiết THU' : 'Chi tiết CHI') + ' · ' + d.count + ' giao dịch' + (!report && isAdmin() ? ' · Chạm vào dòng để sửa/hủy' : '');
     const g = $('grid'); clear(g);
-    const th = el('tr'); ['STT', 'Ngày', 'Khách hàng', 'SĐT', 'Mục đích', 'Nhóm', 'Số tiền', 'Ghi chú'].forEach(h => th.appendChild(el('th', { text: h })));
+    const th = el('tr'); ['STT', 'Ngày (âm lịch)', 'Khách hàng', 'SĐT', 'Mục đích', 'Nhóm', 'Số tiền', 'Ghi chú'].forEach(h => th.appendChild(el('th', { text: h })));
     g.appendChild(el('thead', null, [th]));
     const tb = el('tbody');
     if (!d.rows.length) tb.appendChild(el('tr', { class: 'empty-row' }, [el('td', { colspan: '8', text: 'Không có giao dịch nào trong kỳ này.' })]));
     d.rows.forEach((t, i) => {
       const tr = el('tr', null, [
-        el('td', { class: 'c', text: String(i + 1) }), el('td', { class: 'c', text: vnDate(t.date) }),
+        el('td', { class: 'c', text: String(i + 1) }), el('td', { class: 'c', text: t.lunar || vnDate(t.date), title: 'Dương lịch: ' + vnDate(t.date) }),
         el('td', { class: 'wrap', text: t.customer }), el('td', { class: 'c', text: t.phone }),
         el('td', { class: 'wrap', text: t.purpose }), el('td', { class: 'wrap', text: t.group }),
         el('td', { class: 'r amt', text: money(t.amount) }), el('td', { class: 'wrap', text: t.note })

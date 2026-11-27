@@ -80,7 +80,7 @@
     <section id="scr-add" class="screen hidden">
       <div class="card">
         <form id="txForm" class="form" autocomplete="off">
-          <label><span>Ngày giao dịch</span><input type="date" id="txDate" required></label>
+          <div class="field"><span class="lbl">Ngày giao dịch (âm lịch)</span><input type="hidden" id="txDate"></div>
           <div class="field"><span class="lbl">Khách hàng <b class="req">*</b></span><div id="pickAdd"></div></div>
           <button type="button" class="btn ghost small" id="quickCustomer">＋ Thêm khách hàng mới</button>
           <label><span>Mục đích <b class="req">*</b></span><select id="purposeSel" required></select></label>
@@ -108,10 +108,10 @@
               <button type="button" data-period="NAM">Năm</button>
             </div>
           </div>
-          <label id="fDateWrap"><span>Ngày</span><input type="date" id="fDate"></label>
+          <div class="field" id="fDateWrap"><span class="lbl">Ngày (âm lịch)</span><input type="hidden" id="fDate"></div>
           <div class="row2 hidden" id="fMonthYear">
-            <label id="fMonthWrap"><span>Tháng</span><select id="fMonth"></select></label>
-            <label><span>Năm</span><select id="fYear"></select></label>
+            <label id="fMonthWrap"><span>Tháng (âm lịch)</span><select id="fMonth"></select></label>
+            <label><span>Năm (âm lịch)</span><select id="fYear"></select></label>
           </div>
           <div class="field"><span class="lbl">Khách hàng</span><div id="pickFilter"></div></div>
           <div class="field"><span class="lbl">Loại</span>
@@ -205,7 +205,7 @@
   <form id="editForm" class="form">
     <h2>Sửa giao dịch</h2>
     <input type="hidden" id="editId"><input type="hidden" id="editType">
-    <label><span>Ngày</span><input type="date" id="editDate" required></label>
+    <div class="field"><span class="lbl">Ngày (âm lịch)</span><input type="hidden" id="editDate"></div>
     <label><span>Mục đích</span><input id="editPurpose" maxlength="200" required></label>
     <label><span>Nhóm</span><select id="editGroup"></select></label>
     <label><span>Số tiền (VND)</span><input id="editAmount" type="text" inputmode="numeric" required></label>
@@ -255,6 +255,7 @@
 
 <script src="assets/js/config.js"></script>
 <script src="assets/js/api.js"></script>
+<script src="assets/js/lunar.js"></script>
 <script src="assets/js/app.js"></script>
 </body>
 </html>
