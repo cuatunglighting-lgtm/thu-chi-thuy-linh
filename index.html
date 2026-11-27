@@ -54,7 +54,7 @@
     <!-- ===== TRANG CHỦ: chọn chức năng ===== -->
     <section id="scr-home" class="screen">
       <div class="banner">
-        <img class="avatar" src="assets/images/avatars/avatar-default.png" alt="" width="56" height="56">
+        <img class="avatar" src="assets/images/avatars/avatar-user.jpg" alt="Ảnh đại diện" width="56" height="56">
         <div class="eyebrow">TỔNG QUAN · <span id="homePeriod"></span></div>
         <h2>Xin chào, <span id="helloName">bạn</span></h2>
       </div>
@@ -83,10 +83,11 @@
           <label><span>Ngày giao dịch</span><input type="date" id="txDate" required></label>
           <div class="field"><span class="lbl">Khách hàng <b class="req">*</b></span><div id="pickAdd"></div></div>
           <button type="button" class="btn ghost small" id="quickCustomer">＋ Thêm khách hàng mới</button>
-          <label><span>Mục đích <b class="req">*</b></span><input id="purpose" maxlength="200" required></label>
-          <label><span>Nhóm</span><select id="group"></select></label>
+          <label><span>Mục đích <b class="req">*</b></span><select id="purposeSel" required></select></label>
+          <label id="purposeOtherWrap" class="hidden"><span>Nội dung khác <b class="req">*</b></span><input id="purpose" maxlength="200" placeholder="Tự điền nội dung"></label>
           <label><span>Số tiền (VND) <b class="req">*</b></span>
             <input id="amount" type="text" inputmode="numeric" placeholder="0" required>
+            <span class="words" id="amountWords"></span>
           </label>
           <label><span>Phương thức</span><select id="method"></select></label>
           <label><span>Ghi chú</span><input id="note" maxlength="500"></label>
@@ -110,7 +111,7 @@
           <label id="fDateWrap"><span>Ngày</span><input type="date" id="fDate"></label>
           <div class="row2 hidden" id="fMonthYear">
             <label id="fMonthWrap"><span>Tháng</span><select id="fMonth"></select></label>
-            <label><span>Năm</span><input id="fYear" type="number" inputmode="numeric" min="2000" max="2100"></label>
+            <label><span>Năm</span><select id="fYear"></select></label>
           </div>
           <div class="field"><span class="lbl">Khách hàng</span><div id="pickFilter"></div></div>
           <div class="field"><span class="lbl">Loại</span>
@@ -171,12 +172,14 @@
 <!-- ============ HỘP THOẠI ============ -->
 <dialog id="customerDialog">
   <form id="customerForm" class="form">
-    <h2>Khách hàng mới</h2>
+    <h2 id="customerTitle">Khách hàng mới</h2>
+    <input type="hidden" id="customerId">
     <label><span>Họ tên <b class="req">*</b></span><input id="newName" maxlength="120" required></label>
     <label><span>Số điện thoại <b class="req">*</b></span><input id="newPhone" type="tel" inputmode="tel" required></label>
     <label><span>Địa chỉ</span><input id="newAddress" maxlength="250"></label>
     <label><span>Ghi chú</span><input id="newNote" maxlength="500"></label>
     <button class="btn primary full">Lưu khách hàng</button>
+    <button type="button" class="btn danger full hidden" id="deleteCustomerBtn">Xóa khách hàng</button>
     <button type="button" class="btn ghost full" data-close>Đóng</button>
     <p id="customerMsg" class="message" role="alert"></p>
   </form>
@@ -217,11 +220,12 @@
 
 <dialog id="userDialog">
   <form id="userForm" class="form">
-    <h2>Tài khoản mới</h2>
+    <h2 id="userTitle">Tài khoản mới</h2>
+    <input type="hidden" id="uEditing">
     <label><span>Số điện thoại</span><input id="uPhone" type="tel" inputmode="tel" required></label>
     <label><span>Họ tên</span><input id="uName" maxlength="80" required></label>
     <label><span>Vai trò</span><select id="uRole"><option value="USER">USER</option><option value="ADMIN">ADMIN</option></select></label>
-    <button class="btn primary full">Tạo tài khoản</button>
+    <button class="btn primary full" id="userSubmit">Tạo tài khoản</button>
     <button type="button" class="btn ghost full" data-close>Đóng</button>
     <p id="userMsg" class="message" role="alert"></p>
   </form>

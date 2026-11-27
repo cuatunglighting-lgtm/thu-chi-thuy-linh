@@ -59,6 +59,8 @@ input:focus,select:focus{outline:2px solid var(--green2);outline-offset:0;border
 .eye .slash{display:none}
 .eye[aria-pressed="true"] .slash{display:block}
 
+.words{display:block;min-height:18px;font-size:14px;font-weight:600;color:var(--green2);overflow-wrap:anywhere}
+
 /* Nút (>=44px cho ngón tay) */
 .btn{min-height:46px;padding:0 18px;border-radius:12px;border:1px solid transparent;font:inherit;font-weight:700;cursor:pointer;
   display:inline-flex;align-items:center;justify-content:center;gap:6px}
@@ -85,7 +87,7 @@ input:focus,select:focus{outline:2px solid var(--green2);outline-offset:0;border
 /* Trang chủ */
 .banner{position:relative;background:linear-gradient(135deg,#173d38,#245a52);border-radius:18px;padding:18px;color:#fff;margin-bottom:14px;min-height:96px}
 .banner h2{margin:2px 0 0}
-.avatar{position:absolute;right:16px;top:16px;width:56px;height:56px;border-radius:50%;border:3px solid var(--gold-soft);object-fit:cover}
+.avatar{position:absolute;right:16px;top:16px;width:56px;height:56px;border-radius:50%;border:3px solid var(--gold-soft);object-fit:cover;object-position:center 30%}
 .stats{display:grid;gap:10px;margin-bottom:14px}
 .stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:grid;gap:2px}
 .stat span{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:1px}

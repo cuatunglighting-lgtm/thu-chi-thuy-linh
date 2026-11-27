@@ -41,6 +41,8 @@
   function closeDialog(d) { if (d.open) { if (d.close) d.close(); else d.removeAttribute('open'); } }
   const isAdmin = () => !!(Session.user && Session.user.role === 'ADMIN');
 
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-close]'); if (b) { const d = b.closest('dialog'); if (d) closeDialog(d); } });
+
   /* ---------- Con mắt hiện/ẩn mật khẩu ---------- */
   function hidePasswords() {
     document.querySelectorAll('.pw input').forEach(i => { i.type = 'password'; });
@@ -179,11 +181,42 @@
   const pickAdd = createPicker($('pickAdd'), {}); pickers.push(pickAdd);
   const pickFilter = createPicker($('pickFilter'), { allowAll: true }); pickers.push(pickFilter);
 
+  /* ---------- Mục đích thu/chi (thay cho ô Nhóm) ---------- */
+  const PURPOSES = {
+    THU: ['Thu tiết kiệm ngày', 'Thu bổ sung', 'Thu nợ', 'Thu khác'],
+    CHI: ['Tạm ứng', 'Gửi tiết kiệm', 'Tất toán khách hàng', 'Chi khác']
+  };
+  const isOther = v => /khác$/i.test(v);
+
+  /* ---------- Đọc số tiền bằng chữ ---------- */
+  function readNumberVi(n) {
+    if (!n) return '';
+    const dg = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
+    const three = (x, full) => {
+      const tr = Math.floor(x / 100), ch = Math.floor((x % 100) / 10), dv = x % 10, p = [];
+      if (tr || full) p.push(dg[tr] + ' trăm');
+      if (ch > 1) p.push(dg[ch] + ' mươi'); else if (ch === 1) p.push('mười'); else if ((tr || full) && dv) p.push('lẻ');
+      if (dv) { if (dv === 1 && ch > 1) p.push('mốt'); else if (dv === 5 && ch > 0) p.push('lăm'); else p.push(dg[dv]); }
+      return p.join(' ');
+    };
+    const units = ['', ' nghìn', ' triệu', ' tỷ', ' nghìn tỷ', ' triệu tỷ'];
+    const groups = []; let x = n;
+    while (x > 0) { groups.push(x % 1000); x = Math.floor(x / 1000); }
+    const out = [];
+    for (let i = groups.length - 1; i >= 0; i--) {
+      if (!groups[i]) continue;
+      out.push(three(groups[i], i < groups.length - 1) + units[i]);
+    }
+    const s = out.join(' ').replace(/\s+/g, ' ').trim();
+    return s.charAt(0).toUpperCase() + s.slice(1) + ' đồng';
+  }
+
   /* ---------- Ô số tiền có dấu chấm ngăn cách ---------- */
   function bindAmount(inp) {
     inp.addEventListener('input', () => { const d = digits(inp.value).replace(/^0+/, ''); inp.value = d.replace(/\B(?=(\d{3})+(?!\d))/g, '.'); });
   }
   bindAmount($('amount')); bindAmount($('editAmount'));
+  $('amount').addEventListener('input', () => { const v = Number(digits($('amount').value)); $('amountWords').textContent = Number.isSafeInteger(v) ? readNumberVi(v) : ''; });
   const amountVal = inp => Number(digits(inp.value));
 
   /* ---------- Trang chủ ---------- */
@@ -211,15 +244,20 @@
     if (keep) sel.value = keep;
   }
   function fillMethods(sel, keep) { fillSelect(sel, state.meta.methods, keep); }
+  document.addEventListener('change', e => { if (e.target && e.target.id === 'purposeSel') { const o = isOther(e.target.value); $('purposeOtherWrap').classList.toggle('hidden', !o); if (o) $('purpose').focus(); } });
   function enterAdd(ctx) {
     state.addType = ctx.type === 'CHI' ? 'CHI' : 'THU';
     const chi = state.addType === 'CHI';
     $('txSave').textContent = chi ? 'Lưu khoản chi' : 'Lưu khoản thu';
     $('txSave').className = 'btn full ' + (chi ? 'danger' : 'primary');
-    fillSelect($('group'), chi ? state.meta.groupsChi : state.meta.groupsThu);
+    const opts = PURPOSES[state.addType], ps = $('purposeSel');
+    clear(ps); ps.appendChild(el('option', { value: '', text: '— Chọn mục đích —' }));
+    opts.forEach(o => ps.appendChild(el('option', { value: o, text: isOther(o) ? o + ' (tự điền nội dung)' : o })));
+    $('purposeOtherWrap').classList.add('hidden'); $('amountWords').textContent = '';
     fillMethods($('method'));
     $('txDate').value = todayStr();
     ['purpose', 'amount', 'note'].forEach(i => { $(i).value = ''; });
+    $('purposeSel').value = '';
     pickAdd.reset(); setMsg('txMsg', '');
     ensureCustomers();
   }
@@ -229,16 +267,26 @@
     if (!cust || cust === 'ALL') { setMsg('txMsg', 'Vui lòng chọn khách hàng từ danh sách gợi ý.', true); pickAdd.focus(); return; }
     const amount = amountVal($('amount'));
     if (!amount) { setMsg('txMsg', 'Vui lòng nhập số tiền hợp lệ.', true); return; }
-    const type = state.addType;
+    const type = state.addType, sel = $('purposeSel').value, other = $('purpose').value.trim();
+    if (!sel) { setMsg('txMsg', 'Vui lòng chọn mục đích.', true); $('purposeSel').focus(); return; }
+    if (isOther(sel) && !other) { setMsg('txMsg', 'Vui lòng tự điền nội dung cho mục "' + sel + '".', true); $('purpose').focus(); return; }
     $('txSave').disabled = true;
     const r = await guard(() => api('createTransaction', {
-      type: type, date: $('txDate').value, customerId: cust.id, purpose: $('purpose').value.trim(), group: $('group').value,
+      type: type, date: $('txDate').value, customerId: cust.id, purpose: isOther(sel) ? other : sel, group: sel,
       amount: amount, method: $('method').value, note: $('note').value.trim()
     }), 'txMsg');
     $('txSave').disabled = false;
     if (r) { toast(type === 'CHI' ? 'Đã lưu khoản chi' : 'Đã lưu khoản thu'); nav.back(); }
   });
-  $('quickCustomer').addEventListener('click', () => { $('customerForm').reset(); setMsg('customerMsg', ''); openDialog($('customerDialog')); });
+  function openCustomerDialog(c) {
+    $('customerForm').reset(); setMsg('customerMsg', '');
+    $('customerId').value = c ? c.id : '';
+    $('customerTitle').textContent = c ? 'Sửa khách hàng' : 'Khách hàng mới';
+    if (c) { $('newName').value = c.name; $('newPhone').value = c.phone; $('newAddress').value = c.address || ''; $('newNote').value = c.note || ''; }
+    $('deleteCustomerBtn').classList.toggle('hidden', !(c && isAdmin()));
+    openDialog($('customerDialog'));
+  }
+  $('quickCustomer').addEventListener('click', () => openCustomerDialog(null));
 
   /* ---------- Màn hình tìm kiếm / báo cáo (bộ lọc) ---------- */
   const F = { period: 'NGAY', type: 'THU' };
@@ -251,6 +299,10 @@
   }
   $('periodSwitch').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; F.period = b.dataset.period; applyPeriod(); });
   $('fTypeSwitch').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; F.type = b.dataset.ftype; setSeg($('fTypeSwitch'), 'ftype', F.type); });
+  (function initYears() {
+    const s = $('fYear'), cy = new Date().getFullYear();
+    for (let y = cy + 1; y >= 2020; y--) s.appendChild(el('option', { value: String(y), text: 'Năm ' + y }));
+  })();
   (function initMonths() {
     const s = $('fMonth'); for (let m = 1; m <= 12; m++) s.appendChild(el('option', { value: String(m), text: 'Tháng ' + m }));
   })();
@@ -334,7 +386,7 @@
     $('editId').value = t.id; $('editType').value = type; $('editDate').value = t.date;
     $('editPurpose').value = t.purpose; $('editAmount').value = String(t.amount).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     $('editNote').value = t.note;
-    fillSelect($('editGroup'), type === 'CHI' ? state.meta.groupsChi : state.meta.groupsThu, t.group || '');
+    fillSelect($('editGroup'), PURPOSES[type === 'CHI' ? 'CHI' : 'THU'], t.group || '');
     fillMethods($('editMethod'), t.method || '');
     setMsg('editMsg', ''); openDialog($('editDialog'));
   }
@@ -404,25 +456,40 @@
     if (!r) return;
     const box = $('customerList'); if (!append) clear(box);
     if (!r.rows.length && !append) box.appendChild(el('div', { class: 'empty', text: 'Chưa có khách hàng phù hợp.' }));
-    r.rows.forEach(c => box.appendChild(el('div', { class: 'item' }, [
-      el('div', { class: 'top' }, [el('span', { class: 'name', text: c.name }), el('span', { class: 'badge', text: c.phone })]),
-      el('div', { class: 'sub', text: [c.address, c.note].filter(Boolean).join(' · ') })
-    ])));
+    r.rows.forEach(c => {
+      const it = el('button', { type: 'button', class: 'item' }, [
+        el('div', { class: 'top' }, [el('span', { class: 'name', text: c.name }), el('span', { class: 'badge', text: c.phone })]),
+        el('div', { class: 'sub', text: [c.address, c.note].filter(Boolean).join(' · ') || 'Chạm để sửa' })
+      ]);
+      it.addEventListener('click', () => openCustomerDialog(c));
+      box.appendChild(it);
+    });
     state.custOffset = r.offset + r.rows.length;
     $('moreCustomers').classList.toggle('hidden', !r.hasMore);
   }
   $('customerFilter').addEventListener('input', e => { clearTimeout(custTimer); custTimer = setTimeout(() => { state.custQuery = e.target.value; loadCustomers(false); }, 300); });
   $('moreCustomers').addEventListener('click', () => loadCustomers(true));
-  $('addCustomer').addEventListener('click', () => { $('customerForm').reset(); setMsg('customerMsg', ''); openDialog($('customerDialog')); });
+  $('addCustomer').addEventListener('click', () => openCustomerDialog(null));
   $('customerDialog').addEventListener('click', e => { if (e.target === $('customerDialog')) closeDialog($('customerDialog')); });
   $('customerForm').addEventListener('submit', async ev => {
     ev.preventDefault();
-    const r = await guard(() => api('createCustomer', { name: $('newName').value.trim(), phone: $('newPhone').value.trim(), address: $('newAddress').value.trim(), note: $('newNote').value.trim() }), 'customerMsg');
+    const editing = $('customerId').value;
+    const data = { name: $('newName').value.trim(), phone: $('newPhone').value.trim(), address: $('newAddress').value.trim(), note: $('newNote').value.trim() };
+    if (editing) data.id = editing;
+    const r = await guard(() => api(editing ? 'updateCustomer' : 'createCustomer', data), 'customerMsg');
     if (!r) return;
-    closeDialog($('customerDialog')); toast('Đã thêm khách hàng');
+    closeDialog($('customerDialog')); toast(editing ? 'Đã cập nhật khách hàng' : 'Đã thêm khách hàng');
     await ensureCustomers(true);
-    if (nav.cur().name === 'add') { const c = state.customers.find(x => x.id === r.customer.id); if (c) pickAdd.set(c); }
+    if (nav.cur().name === 'add' && !editing) { const c = state.customers.find(x => x.id === r.customer.id); if (c) pickAdd.set(c); }
     if (nav.cur().name === 'customers') loadCustomers(false);
+  });
+  $('deleteCustomerBtn').addEventListener('click', async () => {
+    const id = $('customerId').value; if (!id) return;
+    if (!confirm('Xóa khách hàng "' + $('newName').value.trim() + '"?\nKhách sẽ không còn trong danh sách chọn. Các giao dịch cũ vẫn được giữ trong báo cáo.')) return;
+    const r = await guard(() => api('deleteCustomer', { id: id }), 'customerMsg');
+    if (!r) return;
+    closeDialog($('customerDialog')); toast('Đã xóa khách hàng');
+    await ensureCustomers(true); loadCustomers(false);
   });
 
   /* ---------- Tài khoản (quản trị) ---------- */
@@ -431,10 +498,20 @@
     const box = $('userList'); clear(box);
     r.rows.forEach(u => {
       const locked = u.status !== 'ACTIVE';
+      const me = Session.user && Session.user.phone === u.phone;
       const actions = el('div', { class: 'row2' }, [
         el('button', { type: 'button', class: 'btn outline small', text: locked ? 'Mở khóa' : 'Khóa' }),
-        el('button', { type: 'button', class: 'btn outline small', text: 'Cấp lại mật khẩu' })
+        el('button', { type: 'button', class: 'btn outline small', text: 'Cấp lại mật khẩu' }),
+        el('button', { type: 'button', class: 'btn outline small', text: 'Sửa' }),
+        el('button', { type: 'button', class: 'btn danger small', text: 'Xóa' })
       ]);
+      actions.children[2].addEventListener('click', () => openUserDialog(u));
+      actions.children[3].addEventListener('click', async () => {
+        if (me) { toast('Không thể tự xóa tài khoản đang đăng nhập.', true); return; }
+        if (!confirm('Xóa vĩnh viễn tài khoản ' + u.name + ' (' + u.phone + ')?')) return;
+        const ok = await guard(() => api('adminDeleteUser', { phone: u.phone }));
+        if (ok) { toast('Đã xóa tài khoản'); loadUsers(); }
+      });
       actions.children[0].addEventListener('click', async () => {
         const ok = await guard(() => api('adminSetUser', { phone: u.phone, status: locked ? 'ACTIVE' : 'LOCKED' }));
         if (ok) loadUsers();
@@ -452,10 +529,24 @@
   }
   function showInfo(title, body) { $('infoTitle').textContent = title; $('infoBody').textContent = body; openDialog($('infoDialog')); }
   $('infoDialog').addEventListener('click', e => { if (e.target === $('infoDialog') || e.target.closest('[data-close]')) closeDialog($('infoDialog')); });
-  $('addUser').addEventListener('click', () => { $('userForm').reset(); setMsg('userMsg', ''); openDialog($('userDialog')); });
+  function openUserDialog(u) {
+    $('userForm').reset(); setMsg('userMsg', '');
+    $('uEditing').value = u ? u.phone : '';
+    $('userTitle').textContent = u ? 'Sửa tài khoản' : 'Tài khoản mới';
+    $('userSubmit').textContent = u ? 'Lưu thay đổi' : 'Tạo tài khoản';
+    $('uPhone').readOnly = !!u;
+    if (u) { $('uPhone').value = u.phone; $('uName').value = u.name; $('uRole').value = u.role === 'ADMIN' ? 'ADMIN' : 'USER'; }
+    openDialog($('userDialog'));
+  }
+  $('addUser').addEventListener('click', () => openUserDialog(null));
   $('userDialog').addEventListener('click', e => { if (e.target === $('userDialog')) closeDialog($('userDialog')); });
   $('userForm').addEventListener('submit', async ev => {
     ev.preventDefault();
+    if ($('uEditing').value) {
+      const ok = await guard(() => api('adminUpdateUser', { phone: $('uEditing').value, name: $('uName').value.trim(), role: $('uRole').value }), 'userMsg');
+      if (ok) { closeDialog($('userDialog')); toast('Đã cập nhật tài khoản'); loadUsers(); }
+      return;
+    }
     const r = await guard(() => api('adminCreateUser', { phone: $('uPhone').value.trim(), name: $('uName').value.trim(), role: $('uRole').value }), 'userMsg');
     if (!r) return;
     closeDialog($('userDialog'));
