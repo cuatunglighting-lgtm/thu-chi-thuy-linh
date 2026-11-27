@@ -55,13 +55,18 @@
     <section id="scr-home" class="screen">
       <div class="banner">
         <img class="avatar" src="assets/images/avatars/avatar-user.jpg" alt="Ảnh đại diện" width="56" height="56">
-        <div class="eyebrow">TỔNG QUAN · <span id="homePeriod"></span></div>
+        <div class="eyebrow">TỔNG QUAN HÔM NAY</div>
+        <div class="banner-date" id="homePeriod"></div>
         <h2>Xin chào, <span id="helloName">bạn</span></h2>
       </div>
+      <div class="seg wide method-switch" id="methodSwitch" role="group" aria-label="Hình thức thanh toán">
+        <button type="button" data-method="cash" class="active">Tiền mặt</button>
+        <button type="button" data-method="bank">Chuyển khoản</button>
+      </div>
       <div class="stats">
-        <article class="stat income"><span>TỔNG THU</span><strong id="totalThu">0 ₫</strong><small id="countThu"></small></article>
-        <article class="stat expense"><span>TỔNG CHI</span><strong id="totalChi">0 ₫</strong><small id="countChi"></small></article>
-        <article class="stat balance"><span>CHÊNH LỆCH</span><strong id="balance">0 ₫</strong></article>
+        <article class="stat income"><span id="lblThu">TỔNG THU · TIỀN MẶT</span><strong id="totalThu">0 ₫</strong><small id="countThu"></small></article>
+        <article class="stat expense"><span id="lblChi">TỔNG CHI · TIỀN MẶT</span><strong id="totalChi">0 ₫</strong><small id="countChi"></small></article>
+        <article class="stat balance"><span id="lblBal">CHÊNH LỆCH · TIỀN MẶT</span><strong id="balance">0 ₫</strong></article>
       </div>
       <nav class="tiles" aria-label="Chức năng">
         <button class="tile t-income" data-go="add" data-type="THU"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b>Ghi thu</b></button>

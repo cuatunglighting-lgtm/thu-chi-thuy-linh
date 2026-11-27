@@ -267,16 +267,24 @@
   const amountVal = inp => Number(digits(inp.value));
 
   /* ---------- Trang chủ ---------- */
-  function monthRange() {
-    const l = lunarNow(), r = Lunar.monthRange(l.y, l.m, l.leap);
-    return { start: r.s, end: r.e, label: 'THÁNG ' + l.m + (l.leap ? ' NHUẬN' : '') + '/' + l.y + ' ÂM LỊCH' };
+  // Tổng quan = trong NGÀY hôm nay (âm lịch), tách tiền mặt / chuyển khoản. Mặc định: tiền mặt.
+  const home = { method: 'cash', data: null };
+  function showHome() {
+    const d = home.data; if (!d) return;
+    const m = d[home.method] || { thu: 0, chi: 0, balance: 0, countThu: 0, countChi: 0 }, name = home.method === 'cash' ? 'TIỀN MẶT' : 'CHUYỂN KHOẢN';
+    $('lblThu').textContent = 'TỔNG THU · ' + name; $('lblChi').textContent = 'TỔNG CHI · ' + name; $('lblBal').textContent = 'CHÊNH LỆCH · ' + name;
+    $('totalThu').textContent = money(m.thu); $('totalChi').textContent = money(m.chi); $('balance').textContent = money(m.balance);
+    $('countThu').textContent = m.countThu + ' giao dịch'; $('countChi').textContent = m.countChi + ' giao dịch';
+    $('methodSwitch').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.method === home.method));
   }
+  $('methodSwitch').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; home.method = b.dataset.method; showHome(); });
   async function loadHome() {
-    const r = monthRange(); $('homePeriod').textContent = r.label;
+    const today = todayStr(), l = Lunar.toLunar(today);
+    $('homePeriod').textContent = 'Ngày ' + Lunar.format(today) + ' âm lịch (dương lịch ' + vnDate(today) + ')';
+    home.method = 'cash';
     try {
-      const d = await api('dashboard', { start: r.start, end: r.end });
-      $('totalThu').textContent = money(d.thu); $('totalChi').textContent = money(d.chi); $('balance').textContent = money(d.balance);
-      $('countThu').textContent = d.countThu + ' giao dịch'; $('countChi').textContent = d.countChi + ' giao dịch';
+      home.data = await api('dashboard', { start: today, end: today });
+      showHome();
     } catch (e) { handleError(e); }
   }
   document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
