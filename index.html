@@ -74,10 +74,14 @@
         <button class="tile" data-go="filter" data-mode="search"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><b>Tìm kiếm</b></button>
         <button class="tile" data-go="filter" data-mode="report"><svg class="ic" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><b>Báo cáo</b></button>
         <button class="tile" data-go="customers"><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6M16 4.5a3.5 3.5 0 010 7M18 14.5c2 .6 3.3 2.4 3.5 5.5"/></svg><b>Khách hàng</b></button>
-        <button class="tile admin-only hidden" data-go="users"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-7 8-7s7 2.5 8 7"/></svg><b>Tài khoản</b></button>
-        <button class="tile" id="changePwBtn"><svg class="ic" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></svg><b>Đổi mật khẩu</b></button>
-        <button class="tile t-danger" id="logoutBtn"><svg class="ic" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg><b>Đăng xuất</b></button>
+        <button class="tile t-collect" data-go="collect"><svg class="ic" viewBox="0 0 24 24"><path d="M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2h9"/></svg><b>Đã thu / Chưa thu</b></button>
+        <button class="tile" data-go="loans"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v18M16.5 7.5C15.7 6.6 14.1 6 12 6c-2.5 0-4 1-4 2.6 0 4.2 8.5 1.8 8.5 6.2 0 1.7-1.7 2.7-4.5 2.7-2.2 0-3.9-.7-4.8-1.7"/></svg><b>Khách vay</b></button>
       </nav>
+      <div class="mini-actions" aria-label="Tài khoản">
+        <button type="button" class="mini admin-only hidden" data-go="users">Tài khoản</button>
+        <button type="button" class="mini" id="changePwBtn">Đổi mật khẩu</button>
+        <button type="button" class="mini danger" id="logoutBtn">Đăng xuất</button>
+      </div>
       <p class="muted small center" id="versionInfo"></p>
     </section>
 
@@ -154,6 +158,111 @@
       </div>
     </section>
 
+    <!-- ===== ĐÃ THU / CHƯA THU ===== -->
+    <section id="scr-collect" class="screen hidden">
+      <div class="card">
+        <div class="field" id="cDateWrap"><span class="lbl">Ngày (âm lịch)</span><input type="hidden" id="cDate"></div>
+        <div class="seg wide" id="collectSwitch">
+          <button type="button" class="active" data-cview="paid">Đã thu (0)</button>
+          <button type="button" data-cview="unpaid">Chưa thu (0)</button>
+        </div>
+        <p class="muted small" id="collectHint"></p>
+        <div id="collectList" class="list"></div>
+      </div>
+    </section>
+
+    <!-- ===== KHÁCH VAY ===== -->
+    <section id="scr-loans" class="screen hidden">
+      <div class="card">
+        <div class="mini-stats">
+          <div class="income"><span>Đã cho vay</span><strong id="lsVay">0 ₫</strong></div>
+          <div class="expense"><span>Đã trả</span><strong id="lsTra">0 ₫</strong></div>
+          <div class="balance"><span>Dư nợ</span><strong id="lsDebt">0 ₫</strong></div>
+        </div>
+        <div class="row2">
+          <button class="btn primary" data-go="loanadd" data-kind="VAY" type="button">Tạo khoản vay</button>
+          <button class="btn outline" data-go="loanadd" data-kind="TRA" type="button">Trả khoản vay</button>
+          <button class="btn outline" data-go="lfilter" data-mode="search" type="button">Tìm kiếm</button>
+          <button class="btn outline" data-go="lfilter" data-mode="report" type="button">Báo cáo</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-head"><h2>Danh sách khách vay</h2><button class="btn primary small" id="addBorrower" type="button">＋ Thêm</button></div>
+        <p class="muted small">Danh sách này riêng, không liên quan khách hàng thu/chi.</p>
+        <input id="borrowerFilter" type="search" placeholder="Tìm khách vay" class="filter">
+        <div id="borrowerList" class="list"></div>
+      </div>
+    </section>
+
+    <!-- ===== TẠO / TRẢ KHOẢN VAY ===== -->
+    <section id="scr-loanadd" class="screen hidden">
+      <div class="card">
+        <form id="loanForm" class="form" autocomplete="off">
+          <div class="field"><span class="lbl">Ngày (âm lịch)</span><input type="hidden" id="lDate"></div>
+          <label><span>Khách hàng (điền tên) <b class="req">*</b></span>
+            <input id="lName" list="lNames" maxlength="120" placeholder="Điền hoặc chọn tên khách vay" required>
+            <datalist id="lNames"></datalist>
+            <span class="words" id="lHint"></span>
+          </label>
+          <label id="lPhoneWrap"><span>Số điện thoại khách mới (không bắt buộc)</span><input id="lPhone" type="tel" inputmode="tel"></label>
+          <label><span>Số tiền (VND) <b class="req">*</b></span>
+            <input id="lAmount" type="text" inputmode="numeric" placeholder="0" required>
+            <span class="words" id="lWords"></span>
+          </label>
+          <label><span>Ghi chú</span><input id="lNote" maxlength="500"></label>
+          <button class="btn primary full" id="lSave">Lưu</button>
+          <p id="lMsg" class="message" role="alert"></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- ===== TÌM KIẾM / BÁO CÁO KHOẢN VAY ===== -->
+    <section id="scr-lfilter" class="screen hidden">
+      <div class="card">
+        <div class="form">
+          <div class="field"><span class="lbl">Tìm theo</span>
+            <div class="seg wide" id="lPeriodSwitch">
+              <button type="button" class="active" data-period="NGAY">Ngày</button>
+              <button type="button" data-period="THANG">Tháng</button>
+              <button type="button" data-period="NAM">Năm</button>
+            </div>
+          </div>
+          <div class="field" id="lDateWrap"><span class="lbl">Ngày (âm lịch)</span><input type="hidden" id="lFDate"></div>
+          <div class="row2 hidden" id="lMonthYear">
+            <label id="lMonthWrap"><span>Tháng (âm lịch)</span><select id="lFMonth"></select></label>
+            <label><span>Năm (âm lịch)</span><select id="lFYear"></select></label>
+          </div>
+          <label><span>Khách vay</span><select id="lFBorrower"></select></label>
+          <div class="field"><span class="lbl">Loại</span>
+            <div class="seg wide" id="lTypeSwitch">
+              <button type="button" class="active" data-ltype="VAY">Cho vay</button>
+              <button type="button" data-ltype="TRA">Trả nợ</button>
+            </div>
+          </div>
+          <button class="btn primary full" id="lRun">Xem kết quả</button>
+          <p id="lFMsg" class="message" role="alert"></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="scr-lresult" class="screen hidden">
+      <div class="card">
+        <h2 id="lResTitle"></h2>
+        <p class="muted" id="lResCustomer"></p>
+        <div class="mini-stats">
+          <div class="income"><span>Cho vay</span><strong id="lrVay">0 ₫</strong><small id="lrVayN"></small></div>
+          <div class="expense"><span>Đã trả</span><strong id="lrTra">0 ₫</strong><small id="lrTraN"></small></div>
+          <div class="balance"><span>Dư nợ cuối kỳ</span><strong id="lrDebt">0 ₫</strong></div>
+        </div>
+        <div class="seg wide" id="lResType">
+          <button type="button" class="active" data-ltype="VAY">Chi tiết cho vay</button>
+          <button type="button" data-ltype="TRA">Chi tiết trả nợ</button>
+        </div>
+        <p class="muted small" id="lResHint"></p>
+        <div class="grid-wrap"><table class="grid" id="lgrid"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+      </div>
+    </section>
+
     <!-- ===== KHÁCH HÀNG ===== -->
     <section id="scr-customers" class="screen hidden">
       <div class="card">
@@ -187,6 +296,32 @@
     <button type="button" class="btn danger full hidden" id="deleteCustomerBtn">Xóa khách hàng</button>
     <button type="button" class="btn ghost full" data-close>Đóng</button>
     <p id="customerMsg" class="message" role="alert"></p>
+  </form>
+</dialog>
+
+<dialog id="borrowerDialog">
+  <form id="borrowerForm" class="form">
+    <h2 id="borrowerTitle">Khách vay mới</h2>
+    <input type="hidden" id="borrowerId">
+    <label><span>Họ tên <b class="req">*</b></span><input id="bName" maxlength="120" required></label>
+    <label><span>Số điện thoại (không bắt buộc)</span><input id="bPhone" type="tel" inputmode="tel"></label>
+    <label><span>Địa chỉ (không bắt buộc)</span><input id="bAddress" maxlength="250"></label>
+    <label><span>Ghi chú</span><input id="bNote" maxlength="500"></label>
+    <button class="btn primary full">Lưu khách vay</button>
+    <button type="button" class="btn danger full hidden" id="deleteBorrowerBtn">Xóa khách vay</button>
+    <button type="button" class="btn ghost full" data-close>Đóng</button>
+    <p id="borrowerMsg" class="message" role="alert"></p>
+  </form>
+</dialog>
+
+<dialog id="loanTxDialog">
+  <form class="form" onsubmit="return false">
+    <h2>Giao dịch vay</h2>
+    <p id="loanTxInfo" class="muted"></p>
+    <input type="hidden" id="loanTxId">
+    <button type="button" class="btn danger full" id="cancelLoanBtn">Hủy giao dịch này</button>
+    <button type="button" class="btn ghost full" data-close>Đóng</button>
+    <p id="loanTxMsg" class="message" role="alert"></p>
   </form>
 </dialog>
 

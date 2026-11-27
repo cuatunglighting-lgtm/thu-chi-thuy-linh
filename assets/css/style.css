@@ -129,7 +129,7 @@ input:focus,select:focus{outline:2px solid var(--green2);outline-offset:0;border
 .mini-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 12px}
 .mini-stats div{background:#f6f8f5;border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:grid;gap:1px;min-width:0}
 .mini-stats span{font-size:11px;font-weight:700;color:var(--muted)}
-.mini-stats strong{font-size:15px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mini-stats strong{font-size:clamp(11px,3.5vw,15px);font-variant-numeric:tabular-nums;white-space:nowrap}
 .mini-stats small{font-size:11px;color:var(--muted)}
 .mini-stats .balance strong{color:var(--text)}
 .grid-wrap{overflow:auto;-webkit-overflow-scrolling:touch;max-height:62vh;border:1px solid var(--grid);border-radius:8px;margin:8px 0 14px;background:#fff}
@@ -174,4 +174,38 @@ dialog h2{margin:0 0 4px}
   .grid{min-width:0}
   dialog{border-radius:22px;bottom:auto;top:50%;transform:translate(-50%,-50%)}
 }
+/* Hàng nút nhỏ dưới cùng trang chủ */
+.mini-actions{display:flex;justify-content:center;gap:8px;margin:6px 0 10px;flex-wrap:nowrap}
+.mini{flex:0 1 auto;min-height:36px;padding:0 12px;border:1px solid var(--line);background:#fff;border-radius:999px;font:inherit;font-size:13px;font-weight:700;color:var(--text);cursor:pointer;white-space:nowrap}
+.mini:active{background:#f3f6f2}
+.mini.danger{color:var(--danger);border-color:#e8c4c4}
+.mini.hidden{display:none}
+.t-collect b{color:var(--green)}
+.item.paid{border-left:4px solid var(--green)} .item.unpaid{border-left:4px solid #c98a1b}
+.item small{display:block}
+
+/* Máy tính / laptop (toàn màn hình) */
+@media (min-width:900px){
+  body{background:#eef2ee}
+  .topbar{padding-left:max(24px,calc((100vw - 1200px)/2));padding-right:max(24px,calc((100vw - 1200px)/2));min-height:64px}
+  main{max-width:1200px;padding:24px 24px 40px}
+  .card{padding:22px 26px;border-radius:20px}
+  .banner{padding:24px 28px;min-height:120px}
+  .tiles{grid-template-columns:repeat(3,1fr);gap:16px}
+  .tile{min-height:120px}
+  .tile b{font-size:17px}
+  .stats{gap:16px}
+  .mini-stats{gap:14px} .mini-stats strong{font-size:20px}
+  .form{max-width:640px;margin-left:auto;margin-right:auto}
+  #scr-add .card,#scr-filter .card,#scr-collect .card{max-width:760px;margin-left:auto;margin-right:auto}
+  .grid-wrap{max-height:calc(100vh - 360px);min-height:260px}
+  .grid{font-size:14.5px}
+  .grid th,.grid td{padding:9px 12px}
+  .list{grid-template-columns:repeat(2,1fr);gap:12px}
+  .item,.tile,.mini,.back-btn,button{cursor:pointer}
+  .item:hover,.tile:hover{background:#f3f6f2}
+  .mini-actions{justify-content:flex-end}
+  dialog{max-width:560px}
+}
+@media (min-width:1400px){ .tiles{grid-template-columns:repeat(3,1fr)} main{max-width:1280px} }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
