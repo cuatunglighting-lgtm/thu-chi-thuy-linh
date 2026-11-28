@@ -411,25 +411,26 @@
     $('exportBar').classList.toggle('hidden', !report);
     $('resHint').textContent = (d.type === 'THU' ? 'Chi tiết THU' : 'Chi tiết CHI') + ' · ' + d.count + ' giao dịch' + (!report && isAdmin() ? ' · Chạm vào dòng để sửa/hủy' : '');
     const g = $('grid'); clear(g);
-    const th = el('tr'); ['STT', 'Ngày (âm lịch)', 'Khách hàng', 'SĐT', 'Mục đích', 'Hình thức', 'Số tiền', 'Ghi chú'].forEach(h => th.appendChild(el('th', { text: h })));
+    // Theo ngày: bỏ cột ngày (đã chọn sẵn). Thứ tự: STT, Khách hàng, Số tiền, Hình thức, Mục đích, SĐT, Ghi chú.
+    const byDay = d.period === 'NGAY';
+    const cols = [{ h: 'STT', k: 'c' }, byDay ? null : { h: 'Ngày (âm lịch)', k: 'c' }, { h: 'Khách hàng', k: 'wrap' }, { h: 'Số tiền', k: 'r amt' }, { h: 'Hình thức', k: 'wrap' }, { h: 'Mục đích', k: 'wrap' }, { h: 'SĐT', k: 'c' }, { h: 'Ghi chú', k: 'wrap' }].filter(Boolean);
+    const th = el('tr'); cols.forEach(c => th.appendChild(el('th', { text: c.h })));
     g.appendChild(el('thead', null, [th]));
     const tb = el('tbody');
-    if (!d.rows.length) tb.appendChild(el('tr', { class: 'empty-row' }, [el('td', { colspan: '8', text: 'Không có giao dịch nào trong kỳ này.' })]));
+    if (!d.rows.length) tb.appendChild(el('tr', { class: 'empty-row' }, [el('td', { colspan: String(cols.length), text: 'Không có giao dịch nào trong kỳ này.' })]));
     d.rows.forEach((t, i) => {
-      const tr = el('tr', null, [
-        el('td', { class: 'c', text: String(i + 1) }), el('td', { class: 'c', text: t.lunar || vnDate(t.date), title: 'Dương lịch: ' + vnDate(t.date) }),
-        el('td', { class: 'wrap', text: t.customer }), el('td', { class: 'c', text: t.phone }),
-        el('td', { class: 'wrap', text: t.purpose }), el('td', { class: 'wrap', text: t.method || '' }),
-        el('td', { class: 'r amt', text: money(t.amount) }), el('td', { class: 'wrap', text: t.note })
-      ]);
+      const val = { 'STT': String(i + 1), 'Ngày (âm lịch)': t.lunar || vnDate(t.date), 'Khách hàng': t.customer, 'Số tiền': money(t.amount), 'Hình thức': t.method || '', 'Mục đích': t.purpose, 'SĐT': t.phone, 'Ghi chú': t.note };
+      const tr = el('tr', null, cols.map(c => el('td', { class: c.k, text: val[c.h] })));
       if (!report && isAdmin()) { tr.className = 'clickable'; tr.addEventListener('click', () => openEdit(t, d.type)); }
       tb.appendChild(tr);
     });
     g.appendChild(tb);
-    g.appendChild(el('tfoot', null, [el('tr', null, [
-      el('td', { colspan: '6', text: 'TỔNG ' + (d.type === 'THU' ? 'THU' : 'CHI') + ' (' + d.count + ' giao dịch)' }),
-      el('td', { class: 'r', text: money(d.total) }), el('td', { text: '' })
-    ])]));
+    const amtIdx = cols.findIndex(c => c.h === 'Số tiền');
+    const foot = el('tr');
+    foot.appendChild(el('td', { colspan: String(amtIdx), text: 'TỔNG ' + (d.type === 'THU' ? 'THU' : 'CHI') + ' (' + d.count + ' giao dịch)' }));
+    foot.appendChild(el('td', { class: 'r', text: money(d.total) }));
+    foot.appendChild(el('td', { colspan: String(cols.length - amtIdx - 1), text: '' }));
+    g.appendChild(el('tfoot', null, [foot]));
     g.className = 'grid ' + (d.type === 'THU' ? 'income' : 'expense');
   }
   $('resTypeSwitch').addEventListener('click', async e => {
@@ -732,7 +733,24 @@
     $('lPhoneWrap').classList.toggle('hidden', tra || !!c || !$('lName').value.trim());
     $('lHint').textContent = !$('lName').value.trim() ? '' : c ? 'Dư nợ hiện tại: ' + money(c.debt) : (tra ? 'Chưa có khách vay tên này.' : 'Khách mới – sẽ được thêm vào danh sách khách vay.');
   }
-  $('lName').addEventListener('input', loanHint);
+  // Gợi ý tên khách vay từ danh sách đã tạo (trả nợ: chỉ khách còn dư nợ). Hiện khi chạm vào ô, lọc khi gõ.
+  function renderSuggest() {
+    const box = $('lSuggest'), q = norm($('lName').value).trim(); clear(box);
+    const list = LN.borrowers.filter(c => (LN.kind === 'VAY' || c.debt > 0) && (!q || norm(c.name).indexOf(q) >= 0 || (c.phone || '').indexOf(q) >= 0)).slice(0, 30);
+    if (!list.length) {
+      box.appendChild(el('div', { class: 'sg-empty', text: LN.kind === 'TRA' ? 'Không có khách vay nào còn dư nợ phù hợp.' : 'Chưa có khách vay – điền tên để tạo mới.' }));
+    }
+    list.forEach(c => {
+      const b = el('button', { type: 'button', class: 'sg-item' }, [el('span', { text: c.name }), el('small', { text: debtText(c) })]);
+      b.addEventListener('mousedown', e => e.preventDefault());
+      b.addEventListener('click', () => { $('lName').value = c.name; box.classList.add('hidden'); loanHint(); $('lAmount').focus(); });
+      box.appendChild(b);
+    });
+    box.classList.remove('hidden');
+  }
+  $('lName').addEventListener('focus', renderSuggest);
+  $('lName').addEventListener('input', () => { loanHint(); renderSuggest(); });
+  $('lName').addEventListener('blur', () => setTimeout(() => $('lSuggest').classList.add('hidden'), 150));
   async function enterLoanAdd(ctx) {
     LN.kind = ctx.kind === 'TRA' ? 'TRA' : 'VAY';
     $('lSave').textContent = LN.kind === 'TRA' ? 'Lưu khoản trả' : 'Lưu khoản vay';
@@ -740,8 +758,7 @@
     $('lDate').value = todayStr(); ['lName', 'lPhone', 'lAmount', 'lNote'].forEach(i => { $(i).value = ''; });
     $('lWords').textContent = ''; $('lHint').textContent = ''; $('lPhoneWrap').classList.add('hidden'); setMsg('lMsg', '');
     if (!LN.borrowers.length) await loadBorrowers();
-    const dl = $('lNames'); clear(dl);
-    LN.borrowers.filter(c => LN.kind === 'VAY' || c.debt > 0).forEach(c => dl.appendChild(el('option', { value: c.name, label: debtText(c) })));
+    $('lSuggest').classList.add('hidden');
   }
   $('loanForm').addEventListener('submit', async ev => {
     ev.preventDefault(); setMsg('lMsg', '');

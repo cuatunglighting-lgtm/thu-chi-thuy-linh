@@ -200,8 +200,8 @@
         <form id="loanForm" class="form" autocomplete="off">
           <div class="field"><span class="lbl">Ngày (âm lịch)</span><input type="hidden" id="lDate"></div>
           <label><span>Khách hàng (điền tên) <b class="req">*</b></span>
-            <input id="lName" list="lNames" maxlength="120" placeholder="Điền hoặc chọn tên khách vay" required>
-            <datalist id="lNames"></datalist>
+            <input id="lName" maxlength="120" placeholder="Điền hoặc chọn tên khách vay" autocomplete="off" required>
+            <div class="suggest hidden" id="lSuggest" role="listbox"></div>
             <span class="words" id="lHint"></span>
           </label>
           <label id="lPhoneWrap"><span>Số điện thoại khách mới (không bắt buộc)</span><input id="lPhone" type="tel" inputmode="tel"></label>
