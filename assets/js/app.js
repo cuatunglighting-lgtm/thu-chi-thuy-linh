@@ -55,7 +55,7 @@
   }));
 
   /* ---------- Điều hướng: mỗi chức năng một màn hình, có nút Quay lại ---------- */
-  const TITLES = { home: '', add: 'Ghi giao dịch', filter: 'Tìm kiếm', result: 'Kết quả', collect: 'Đã thu / Chưa thu', loans: 'Khách vay', loanadd: 'Khoản vay', lfilter: 'Khoản vay', lresult: 'Kết quả', customers: 'Khách hàng', users: 'Tài khoản' };
+  const TITLES = { home: '', add: 'Ghi giao dịch', filter: 'Tìm kiếm', result: 'Kết quả', collect: 'Đã thu / Chưa thu', loans: 'Khách vay', family: 'Chi tiêu gia đình', famadd: 'Ghi chép', ffilter: 'Thống kê', fresult: 'Kết quả', loanadd: 'Khoản vay', lfilter: 'Khoản vay', lresult: 'Kết quả', customers: 'Khách hàng', users: 'Tài khoản' };
   const nav = {
     stack: [],
     reset() { this.stack = [{ name: 'home', ctx: {} }]; try { history.replaceState({ d: 1 }, ''); } catch (e) { /* bỏ qua */ } this.show(); },
@@ -80,6 +80,9 @@
       if (c.name === 'loanadd') title = c.ctx.kind === 'TRA' ? 'Trả khoản vay' : 'Tạo khoản vay';
       if (c.name === 'lfilter') title = c.ctx.mode === 'report' ? 'Báo cáo khoản vay' : 'Tìm kiếm khoản vay';
       if (c.name === 'lresult') title = c.ctx.mode === 'report' ? 'Báo cáo khoản vay' : 'Kết quả khoản vay';
+      if (c.name === 'famadd') title = c.ctx.kind === 'QUY' ? 'Quỹ tiền mặt' : 'Ghi chi tiêu';
+      if (c.name === 'ffilter') title = c.ctx.mode === 'report' ? 'Báo cáo chi tiêu' : 'Thống kê chi tiêu';
+      if (c.name === 'fresult') title = c.ctx.mode === 'report' ? 'Báo cáo chi tiêu' : 'Thống kê chi tiêu';
       $('topTitle').textContent = title;
       $('topTitle').classList.toggle('hidden', home);
       window.scrollTo(0, 0);
@@ -852,11 +855,116 @@
   });
   $('loanTxDialog').addEventListener('click', e => { if (e.target === $('loanTxDialog')) closeDialog($('loanTxDialog')); });
 
+  /* ---------- Chi tiêu gia đình ---------- */
+  const FM = { kind: 'CHI', mode: 'search', period: 'NGAY', type: 'CHI', last: null };
+  async function loadFamily() {
+    const r = await guard(() => api('familyReport', { kind: 'CHI', period: 'NGAY', date: todayStr() })); if (!r) return;
+    $('famToday').textContent = 'Hôm nay: ' + r.label;
+    $('fsQuy').textContent = money(r.quy.amount); $('fsChi').textContent = money(r.chi.amount); $('fsBal').textContent = money(r.fundEnd);
+  }
+  lunarPicker($('faDate')); lunarPicker($('fpDate')); bindAmount($('faAmount'));
+  $('faAmount').addEventListener('input', () => { const v = amountVal($('faAmount')); $('faWords').textContent = Number.isSafeInteger(v) && v > 0 ? readNumberVi(v) : ''; });
+  function enterFamAdd(ctx) {
+    FM.kind = ctx.kind === 'QUY' ? 'QUY' : 'CHI';
+    $('faDate').value = todayStr(); $('faContent').value = ''; $('faAmount').value = ''; $('faWords').textContent = ''; setMsg('faMsg', '');
+    $('faContent').placeholder = FM.kind === 'QUY' ? 'Nội dung quỹ (VD: rút tiền mặt đầu tháng)' : 'Nội dung chi (VD: đi chợ)';
+  }
+  $('famForm').addEventListener('submit', async ev => {
+    ev.preventDefault(); setMsg('faMsg', '');
+    const content = $('faContent').value.trim(), amount = amountVal($('faAmount'));
+    if (!content) { setMsg('faMsg', 'Vui lòng nhập nội dung.', true); return; }
+    if (!amount) { setMsg('faMsg', 'Vui lòng nhập số tiền hợp lệ.', true); return; }
+    $('faSave').disabled = true;
+    const r = await guard(() => api('createFamily', { kind: FM.kind, date: $('faDate').value, content: content, amount: amount }), 'faMsg');
+    $('faSave').disabled = false;
+    if (r) { toast(FM.kind === 'QUY' ? 'Đã lưu vào quỹ tiền mặt' : 'Đã lưu chi tiêu'); nav.back(); }
+  });
+  (function () {
+    const s = $('fpYear'); lunarYearList().forEach(y => s.appendChild(el('option', { value: String(y), text: 'Năm ' + y })));
+    fillLunarMonths($('fpMonth'), Number(s.value));
+    s.addEventListener('change', () => fillLunarMonths($('fpMonth'), Number(s.value), $('fpMonth').value));
+  })();
+  function fApplyPeriod() {
+    $('fpDateWrap').classList.toggle('hidden', FM.period !== 'NGAY');
+    $('fpMonthYear').classList.toggle('hidden', FM.period === 'NGAY');
+    $('fpMonthWrap').classList.toggle('hidden', FM.period !== 'THANG');
+    $('fpSwitch').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.period === FM.period));
+  }
+  const fSetType = (box, v) => box.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.ftype === v));
+  $('fpSwitch').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; FM.period = b.dataset.period; fApplyPeriod(); });
+  $('fpTypeSwitch').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; FM.type = b.dataset.ftype; fSetType($('fpTypeSwitch'), FM.type); });
+  function enterFFilter(ctx) {
+    FM.mode = ctx.mode === 'report' ? 'report' : 'search';
+    const l = lunarNow(); FM.period = 'NGAY'; FM.type = 'CHI';
+    $('fpDate').value = todayStr(); $('fpYear').value = String(l.y); fillLunarMonths($('fpMonth'), l.y, l.m + (l.leap ? 'n' : ''));
+    fApplyPeriod(); fSetType($('fpTypeSwitch'), 'CHI'); setMsg('fpMsg', '');
+    $('fpRun').textContent = FM.mode === 'report' ? 'Xem báo cáo' : 'Xem thống kê';
+  }
+  async function runFamQuery(params, msgId) {
+    const r = await guard(() => api('familyReport', params), msgId); if (!r) return false;
+    FM.last = { params: params, data: r }; renderFamResult(); return true;
+  }
+  $('fpRun').addEventListener('click', async () => {
+    setMsg('fpMsg', '');
+    const p = { period: FM.period, kind: FM.type };
+    if (FM.period === 'NGAY') { p.date = $('fpDate').value; if (!p.date) { setMsg('fpMsg', 'Vui lòng chọn ngày.', true); return; } }
+    else { p.year = Number($('fpYear').value); if (FM.period === 'THANG') { const mv = monthVal($('fpMonth')); p.month = mv.m; p.leap = mv.leap; } }
+    if (await runFamQuery(p, 'fpMsg')) nav.go('fresult', { mode: FM.mode });
+  });
+  function renderFamResult() {
+    const d = FM.last.data, report = FM.mode === 'report';
+    $('frTitle').textContent = d.label;
+    $('frQuy').textContent = money(d.quy.amount); $('frQuyN').textContent = d.quy.count + ' GD';
+    $('frChi').textContent = money(d.chi.amount); $('frChiN').textContent = d.chi.count + ' GD';
+    $('frBal').textContent = money(d.balance);
+    fSetType($('frType'), d.kind);
+    const canCancel = !report && isAdmin();
+    $('frHint').textContent = (d.kind === 'CHI' ? 'Chi tiết chi tiêu' : 'Chi tiết quỹ tiền mặt') + ' · ' + d.count + ' giao dịch' + (canCancel ? ' · Chạm vào dòng để hủy' : '');
+    $('frExport').classList.toggle('hidden', !report);
+    const g = $('fgrid'); clear(g);
+    const th = el('tr'); ['STT', 'Ngày tháng', 'Nội dung', 'Số tiền'].forEach(h => th.appendChild(el('th', { text: h })));
+    g.appendChild(el('thead', null, [th]));
+    const tb = el('tbody');
+    if (!d.rows.length) tb.appendChild(el('tr', { class: 'empty-row' }, [el('td', { colspan: '4', text: 'Không có giao dịch nào trong kỳ này.' })]));
+    d.rows.forEach((t, i) => {
+      const tr = el('tr', null, [el('td', { class: 'c', text: String(i + 1) }), el('td', { class: 'c', text: t.lunar || vnDate(t.date), title: 'Dương lịch: ' + vnDate(t.date) }), el('td', { class: 'wrap', text: t.content }), el('td', { class: 'r amt', text: money(t.amount) })]);
+      if (canCancel) { tr.className = 'clickable'; tr.addEventListener('click', () => { $('famTxId').value = t.id; $('famTxInfo').textContent = (t.kind === 'QUY' ? 'Quỹ ' : 'Chi ') + money(t.amount) + ' – ' + t.content + ' (' + (t.lunar || vnDate(t.date)) + ')'; setMsg('famTxMsg', ''); openDialog($('famTxDialog')); }); }
+      tb.appendChild(tr);
+    });
+    g.appendChild(tb);
+    g.appendChild(el('tfoot', null, [el('tr', null, [el('td', { colspan: '3', text: 'TỔNG ' + (d.kind === 'CHI' ? 'CHI' : 'QUỸ') + ' (' + d.count + ' giao dịch)' }), el('td', { class: 'r', text: money(d.total) })])]));
+    g.className = 'grid fam ' + (d.kind === 'CHI' ? 'expense' : 'income');
+  }
+  $('frType').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b || !FM.last || b.dataset.ftype === FM.last.data.kind) return;
+    await runFamQuery(Object.assign({}, FM.last.params, { kind: b.dataset.ftype }));
+  });
+  $('cancelFamBtn').addEventListener('click', async () => {
+    if (!confirm('Hủy giao dịch này? Giao dịch bị hủy sẽ không còn được tính vào tổng.')) return;
+    const r = await guard(() => api('cancelFamily', { id: $('famTxId').value }), 'famTxMsg');
+    if (r) { closeDialog($('famTxDialog')); toast('Đã hủy giao dịch'); await runFamQuery(FM.last.params); }
+  });
+  $('famTxDialog').addEventListener('click', e => { if (e.target === $('famTxDialog')) closeDialog($('famTxDialog')); });
+  async function doExportFam(format) {
+    if (!FM.last) return;
+    const r = await guard(() => api('exportFamily', Object.assign({}, FM.last.params, { format: format }), { timeout: CFG.EXPORT_TIMEOUT_MS }), 'frHint');
+    if (!r) return;
+    state.file = { name: r.name, blob: b64ToBlob(r.base64, r.mime), mime: r.mime };
+    $('saveName').textContent = r.name;
+    $('saveHint').textContent = 'Chạm "Lưu về máy" để chọn nơi lưu (trên iPhone: chọn "Lưu vào Tệp").';
+    openDialog($('saveDialog'));
+  }
+  $('frPdf').addEventListener('click', () => doExportFam('PDF'));
+  $('frXlsx').addEventListener('click', () => doExportFam('XLSX'));
+
   const ENTER = {
     home: () => { loadHome(); },
     add: enterAdd,
     filter: enterFilter,
     collect: enterCollect,
+    family: loadFamily,
+    famadd: enterFamAdd,
+    ffilter: enterFFilter,
     loans: () => { LN.query = ''; $('borrowerFilter').value = ''; loadBorrowers(); },
     loanadd: enterLoanAdd,
     lfilter: enterLFilter,

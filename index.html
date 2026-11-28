@@ -76,6 +76,7 @@
         <button class="tile" data-go="customers"><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6M16 4.5a3.5 3.5 0 010 7M18 14.5c2 .6 3.3 2.4 3.5 5.5"/></svg><b>Khách hàng</b></button>
         <button class="tile t-collect" data-go="collect"><svg class="ic" viewBox="0 0 24 24"><path d="M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2h9"/></svg><b>Đã thu / Chưa thu</b></button>
         <button class="tile" data-go="loans"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v18M16.5 7.5C15.7 6.6 14.1 6 12 6c-2.5 0-4 1-4 2.6 0 4.2 8.5 1.8 8.5 6.2 0 1.7-1.7 2.7-4.5 2.7-2.2 0-3.9-.7-4.8-1.7"/></svg><b>Khách vay</b></button>
+        <button class="tile" data-go="family"><svg class="ic" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6"/></svg><b>Chi tiêu gia đình</b></button>
       </nav>
       <div class="mini-actions" aria-label="Tài khoản">
         <button type="button" class="mini admin-only hidden" data-go="users">Tài khoản</button>
@@ -263,6 +264,87 @@
       </div>
     </section>
 
+    <!-- ===== CHI TIÊU GIA ĐÌNH ===== -->
+    <section id="scr-family" class="screen hidden">
+      <div class="card">
+        <p class="muted small" id="famToday"></p>
+        <div class="mini-stats">
+          <div class="income"><span>Tổng thu (quỹ)</span><strong id="fsQuy">0 ₫</strong></div>
+          <div class="expense"><span>Tổng chi</span><strong id="fsChi">0 ₫</strong></div>
+          <div class="balance"><span>Quỹ còn lại</span><strong id="fsBal">0 ₫</strong></div>
+        </div>
+        <div class="row2">
+          <button class="btn primary big" data-go="famadd" data-kind="QUY" type="button">Quỹ tiền mặt</button>
+          <button class="btn primary big" data-go="famadd" data-kind="CHI" type="button">Ghi chi tiêu</button>
+          <button class="btn outline" data-go="ffilter" data-mode="search" type="button">Thống kê</button>
+          <button class="btn outline" data-go="ffilter" data-mode="report" type="button">Báo cáo</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="scr-famadd" class="screen hidden">
+      <div class="card">
+        <form id="famForm" class="form" autocomplete="off">
+          <div class="field"><span class="lbl">Ngày (âm lịch)</span><input type="hidden" id="faDate"></div>
+          <label><span>Nội dung <b class="req">*</b></span><input id="faContent" maxlength="300" placeholder="Nội dung" required></label>
+          <label><span>Số tiền (VND) <b class="req">*</b></span>
+            <input id="faAmount" type="text" inputmode="numeric" placeholder="0" required>
+            <span class="words" id="faWords"></span>
+          </label>
+          <button class="btn primary full" id="faSave">Lưu</button>
+          <p id="faMsg" class="message" role="alert"></p>
+        </form>
+      </div>
+    </section>
+
+    <section id="scr-ffilter" class="screen hidden">
+      <div class="card">
+        <div class="form">
+          <div class="field"><span class="lbl">Xem theo</span>
+            <div class="seg wide" id="fpSwitch">
+              <button type="button" class="active" data-period="NGAY">Ngày</button>
+              <button type="button" data-period="THANG">Tháng</button>
+              <button type="button" data-period="NAM">Năm</button>
+            </div>
+          </div>
+          <div class="field" id="fpDateWrap"><span class="lbl">Ngày (âm lịch)</span><input type="hidden" id="fpDate"></div>
+          <div class="row2 hidden" id="fpMonthYear">
+            <label id="fpMonthWrap"><span>Tháng (âm lịch)</span><select id="fpMonth"></select></label>
+            <label><span>Năm (âm lịch)</span><select id="fpYear"></select></label>
+          </div>
+          <div class="field"><span class="lbl">Loại</span>
+            <div class="seg wide" id="fpTypeSwitch">
+              <button type="button" class="active" data-ftype="CHI">Chi tiêu</button>
+              <button type="button" data-ftype="QUY">Quỹ tiền mặt</button>
+            </div>
+          </div>
+          <button class="btn primary full" id="fpRun">Xem kết quả</button>
+          <p id="fpMsg" class="message" role="alert"></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="scr-fresult" class="screen hidden">
+      <div class="card">
+        <h2 id="frTitle"></h2>
+        <div class="mini-stats">
+          <div class="income"><span>Tổng thu (quỹ)</span><strong id="frQuy">0 ₫</strong><small id="frQuyN"></small></div>
+          <div class="expense"><span>Tổng chi</span><strong id="frChi">0 ₫</strong><small id="frChiN"></small></div>
+          <div class="balance"><span>Còn lại</span><strong id="frBal">0 ₫</strong></div>
+        </div>
+        <div class="seg wide" id="frType">
+          <button type="button" class="active" data-ftype="CHI">Chi tiêu</button>
+          <button type="button" data-ftype="QUY">Quỹ tiền mặt</button>
+        </div>
+        <p class="muted small" id="frHint"></p>
+        <div class="grid-wrap"><table class="grid" id="fgrid"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+        <div class="row2 hidden" id="frExport">
+          <button class="btn primary" id="frPdf" type="button">Xuất PDF</button>
+          <button class="btn outline" id="frXlsx" type="button">Xuất Excel</button>
+        </div>
+      </div>
+    </section>
+
     <!-- ===== KHÁCH HÀNG ===== -->
     <section id="scr-customers" class="screen hidden">
       <div class="card">
@@ -322,6 +404,17 @@
     <button type="button" class="btn danger full" id="cancelLoanBtn">Hủy giao dịch này</button>
     <button type="button" class="btn ghost full" data-close>Đóng</button>
     <p id="loanTxMsg" class="message" role="alert"></p>
+  </form>
+</dialog>
+
+<dialog id="famTxDialog">
+  <form class="form" onsubmit="return false">
+    <h2>Giao dịch chi tiêu gia đình</h2>
+    <p id="famTxInfo" class="muted"></p>
+    <input type="hidden" id="famTxId">
+    <button type="button" class="btn danger full" id="cancelFamBtn">Hủy giao dịch này</button>
+    <button type="button" class="btn ghost full" data-close>Đóng</button>
+    <p id="famTxMsg" class="message" role="alert"></p>
   </form>
 </dialog>
 
