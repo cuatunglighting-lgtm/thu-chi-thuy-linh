@@ -401,6 +401,11 @@
     renderResult();
     return true;
   }
+  async function drillCustomer(customerId) {
+    const cur = nav.cur(); cur.ctx.snapshot = state.last;
+    const params = Object.assign({}, state.last.params, { customerId: customerId });
+    if (await runQuery(params)) nav.go('result', { mode: state.mode });
+  }
   function renderResult() {
     const L = state.last; if (!L) return;
     const d = L.data;
@@ -414,6 +419,23 @@
     $('exportBar').classList.toggle('hidden', !report);
     $('resHint').textContent = (d.type === 'THU' ? 'Chi tiết THU' : 'Chi tiết CHI') + ' · ' + d.count + ' giao dịch' + (!report && isAdmin() ? ' · Chạm vào dòng để sửa/hủy' : '');
     const g = $('grid'); clear(g);
+    // Tháng/năm + tất cả khách: tổng tiền từng khách; chạm vào khách để xem chi tiết tháng/năm của khách đó.
+    if (d.grouped) {
+      $('resHint').textContent = 'Tổng ' + (d.type === 'THU' ? 'THU' : 'CHI') + ' theo khách hàng · ' + d.groups.length + ' khách · Chạm vào khách hàng để xem chi tiết';
+      const th0 = el('tr'); ['STT', 'Khách hàng', 'Số GD', 'Tổng tiền'].forEach(h => th0.appendChild(el('th', { text: h })));
+      g.appendChild(el('thead', null, [th0]));
+      const tb0 = el('tbody');
+      if (!d.groups.length) tb0.appendChild(el('tr', { class: 'empty-row' }, [el('td', { colspan: '4', text: 'Không có giao dịch nào trong kỳ này.' })]));
+      d.groups.forEach((x, i) => {
+        const tr = el('tr', { class: 'clickable' }, [el('td', { class: 'c', text: String(i + 1) }), el('td', { class: 'wrap', text: x.customer }), el('td', { class: 'c', text: String(x.count) }), el('td', { class: 'r amt', text: money(x.amount) })]);
+        tr.addEventListener('click', () => drillCustomer(x.customerId));
+        tb0.appendChild(tr);
+      });
+      g.appendChild(tb0);
+      g.appendChild(el('tfoot', null, [el('tr', null, [el('td', { colspan: '2', text: 'TỔNG ' + (d.type === 'THU' ? 'THU' : 'CHI') }), el('td', { class: 'c', text: String(d.count) }), el('td', { class: 'r', text: money(d.total) })])]));
+      g.className = 'grid fam ' + (d.type === 'THU' ? 'income' : 'expense');
+      return;
+    }
     // Theo ngày: bỏ cột ngày (đã chọn sẵn). Thứ tự: STT, Khách hàng, Số tiền, Hình thức, Mục đích, SĐT, Ghi chú.
     const byDay = d.period === 'NGAY';
     const cols = [{ h: 'STT', k: 'c' }, byDay ? null : { h: 'Ngày (âm lịch)', k: 'c' }, { h: 'Khách hàng', k: 'wrap' }, { h: 'Số tiền', k: 'r amt' }, { h: 'Hình thức', k: 'wrap' }, { h: 'Mục đích', k: 'wrap' }, { h: 'SĐT', k: 'c' }, { h: 'Ghi chú', k: 'wrap' }].filter(Boolean);
@@ -962,6 +984,7 @@
     add: enterAdd,
     filter: enterFilter,
     collect: enterCollect,
+    result: ctx => { if (ctx.snapshot) { state.last = ctx.snapshot; renderResult(); runQuery(ctx.snapshot.params); } },
     family: loadFamily,
     famadd: enterFamAdd,
     ffilter: enterFFilter,
