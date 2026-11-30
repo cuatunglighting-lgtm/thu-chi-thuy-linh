@@ -184,7 +184,7 @@
     } catch (e) { if (e.code === 'AUTH') handleError(e); }
   }
   const pickers = [];
-  const pickAdd = createPicker($('pickAdd'), {}); pickers.push(pickAdd);
+  const pickAdd = createPicker($('pickAdd'), { onChange: () => checkDup() }); pickers.push(pickAdd);
   const pickFilter = createPicker($('pickFilter'), { allowAll: true }); pickers.push(pickFilter);
 
   /* ---------- Lịch âm: chọn ngày/tháng/năm âm lịch ---------- */
@@ -307,6 +307,21 @@
   }
   function fillMethods(sel, keep) { fillSelect(sel, state.meta.methods, keep); }
   document.addEventListener('change', e => { if (e.target && e.target.id === 'purposeSel') { const o = isOther(e.target.value); $('purposeOtherWrap').classList.toggle('hidden', !o); if (o) $('purpose').focus(); } });
+  // Cảnh báo khi khách hàng đã có giao dịch THU trong ngày đang chọn (chỉ ở Ghi thu).
+  let dupSeq = 0;
+  function hideDup() { dupSeq++; $('dupWarn').classList.add('hidden'); }
+  async function checkDup() {
+    const c = pickAdd.value, date = $('txDate').value, my = ++dupSeq;
+    if (state.addType !== 'THU' || !c || c === 'ALL' || !c.id || !date) { $('dupWarn').classList.add('hidden'); return; }
+    let r; try { r = await api('report', { type: 'THU', period: 'NGAY', date: date, customerId: c.id }); } catch (e) { return; }
+    if (my !== dupSeq) return;
+    if (!r || !r.count) { $('dupWarn').classList.add('hidden'); return; }
+    $('dupWarnTitle').textContent = '⚠ Khách hàng đã có ' + r.count + ' giao dịch trong ngày';
+    $('dupWarnAmt').textContent = 'Số tiền giao dịch: ' + (r.count > 1 ? r.rows.map(x => money(x.amount)).join(' + ') + ' = ' : '') + money(r.total);
+    $('dupWarn').classList.remove('hidden');
+  }
+  $('txDate').addEventListener('change', checkDup);
+  $('pickAdd').addEventListener('input', hideDup);
   function enterAdd(ctx) {
     state.addType = ctx.type === 'CHI' ? 'CHI' : 'THU';
     const chi = state.addType === 'CHI';
@@ -321,7 +336,7 @@
     $('txDate').value = todayStr();
     ['purpose', 'amount', 'note'].forEach(i => { $(i).value = ''; });
     $('purposeSel').value = PURPOSES[state.addType][0];
-    pickAdd.reset(); setMsg('txMsg', '');
+    pickAdd.reset(); setMsg('txMsg', ''); hideDup();
     ensureCustomers();
   }
   $('txForm').addEventListener('submit', async ev => {

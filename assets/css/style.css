@@ -181,6 +181,10 @@ dialog h2{margin:0 0 4px}
 .grid.fam td{overflow-wrap:anywhere}
 @media (min-width:900px){.grid.fam th:nth-child(1){width:60px}.grid.fam th:nth-child(2){width:130px}.grid.fam th:nth-child(4){width:150px}}
 
+.dup-warn{display:flex;flex-direction:column;gap:2px;margin-top:8px;padding:10px 12px;border-radius:12px;background:#fff4e0;border:1px solid #f0b445;color:#b3261e;font-size:15px}
+.dup-warn b{font-size:16px}.dup-warn span{font-weight:800;color:#c2410c}
+.dup-warn.hidden{display:none}
+
 /* Gợi ý tên khách vay */
 .suggest{position:relative;display:block;max-height:240px;overflow:auto;margin-top:4px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 20px rgba(0,0,0,.12)}
 .suggest.hidden{display:none}

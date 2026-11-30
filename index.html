@@ -91,7 +91,8 @@
       <div class="card">
         <form id="txForm" class="form" autocomplete="off">
           <div class="field"><span class="lbl">Ngày giao dịch (âm lịch)</span><input type="hidden" id="txDate"></div>
-          <div class="field"><span class="lbl">Khách hàng <b class="req">*</b></span><div id="pickAdd"></div></div>
+          <div class="field"><span class="lbl">Khách hàng <b class="req">*</b></span><div id="pickAdd"></div>
+            <div id="dupWarn" class="dup-warn hidden" role="alert"><b id="dupWarnTitle"></b><span id="dupWarnAmt"></span></div></div>
           <button type="button" class="btn ghost small" id="quickCustomer">＋ Thêm khách hàng mới</button>
           <label><span>Mục đích</span><select id="purposeSel"></select></label>
           <label id="purposeOtherWrap" class="hidden"><span>Nội dung khác <b class="req">*</b></span><input id="purpose" maxlength="200" placeholder="Tự điền nội dung"></label>
