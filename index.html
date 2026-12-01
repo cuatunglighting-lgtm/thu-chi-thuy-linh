@@ -34,6 +34,13 @@
       <button class="btn primary full" id="loginBtn">Đăng nhập</button>
       <p id="loginMsg" class="message" role="alert"></p>
     </form>
+    <div class="bio-wrap hidden" id="bioWrap">
+      <div class="bio-or"><span>hoặc</span></div>
+      <button type="button" class="bio-btn" id="bioLoginBtn" aria-label="Đăng nhập bằng Face ID hoặc vân tay">
+        <svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17V12a6 6 0 016-6h5M31 6h5a6 6 0 016 6v5M42 31v5a6 6 0 01-6 6h-5M17 42h-5a6 6 0 01-6-6v-5"/><path d="M17 19v3M31 19v3M24 19v8c0 1-1 2-2 2M18 33c3.5 3 8.5 3 12 0"/></svg>
+      </button>
+      <span class="bio-cap">Face ID / Vân tay</span>
+    </div>
     <p id="apiWarn" class="message error hidden"></p>
   </div>
 </section>
@@ -81,6 +88,7 @@
       <div class="mini-actions" aria-label="Tài khoản">
         <button type="button" class="mini admin-only hidden" data-go="users">Tài khoản</button>
         <button type="button" class="mini" id="changePwBtn">Đổi mật khẩu</button>
+        <button type="button" class="mini" id="bioBtn">Face ID / vân tay</button>
         <button type="button" class="mini danger" id="logoutBtn">Đăng xuất</button>
       </div>
       <p class="muted small center" id="versionInfo"></p>
@@ -420,6 +428,18 @@
     <button type="button" class="btn danger full" id="cancelFamBtn">Hủy giao dịch này</button>
     <button type="button" class="btn ghost full" data-close>Đóng</button>
     <p id="famTxMsg" class="message" role="alert"></p>
+  </form>
+</dialog>
+
+<dialog id="bioDialog">
+  <form class="form" onsubmit="return false">
+    <h2>Đăng nhập bằng Face ID / vân tay</h2>
+    <p class="muted" id="bioStatus"></p>
+    <p class="muted small">Chỉ là cách đăng nhập thêm. Đăng nhập bằng mật khẩu vẫn dùng bình thường. Khóa sinh trắc nằm trong chip bảo mật của điện thoại, không gửi sinh trắc học đi đâu.</p>
+    <button type="button" class="btn primary full hidden" id="bioEnableBtn">Bật trên thiết bị này</button>
+    <button type="button" class="btn danger full hidden" id="bioDisableBtn">Tắt trên thiết bị này</button>
+    <button type="button" class="btn ghost full" data-close>Đóng</button>
+    <p id="bioMsg" class="message" role="alert"></p>
   </form>
 </dialog>
 

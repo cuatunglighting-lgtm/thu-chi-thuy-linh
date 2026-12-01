@@ -1025,10 +1025,11 @@
   /* ---------- Đăng nhập / vào ứng dụng ---------- */
   function toLogin(msg) {
     Session.clear();
-    ['passwordDialog', 'editDialog', 'customerDialog', 'userDialog', 'saveDialog', 'infoDialog'].forEach(i => closeDialog($(i)));
+    ['bioDialog', 'passwordDialog', 'editDialog', 'customerDialog', 'userDialog', 'saveDialog', 'infoDialog'].forEach(i => closeDialog($(i)));
     $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden');
     $('password').value = ''; hidePasswords(); setMsg('loginMsg', msg || '', !!msg);
     state.customers = []; state.customersLoaded = false; state.last = null; state.file = null;
+    if (typeof bioRefreshLoginBtn === 'function') bioRefreshLoginBtn();
   }
   async function enterApp() {
     const u = Session.user || {};
@@ -1042,6 +1043,72 @@
     try { const m = await api('meta'); state.meta = { groupsThu: m.groupsThu, groupsChi: m.groupsChi, methods: m.methods }; } catch (e) { handleError(e); }
     ensureCustomers(true);
   }
+  /* ---------- Đăng nhập Face ID / vân tay (WebAuthn) — chỉ thêm, không thay đăng nhập mật khẩu ---------- */
+  const BIO_KEY = 'tl_bio_v1';
+  const bioSupported = () => !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext);
+  const b64u = buf => btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const fromB64u = s => { const t = s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4); const bin = atob(t), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; };
+  const bioLocal = () => { try { return JSON.parse(localStorage.getItem(BIO_KEY) || 'null'); } catch (e) { return null; } };
+  const bioSave = v => { try { if (v) localStorage.setItem(BIO_KEY, JSON.stringify(v)); else localStorage.removeItem(BIO_KEY); } catch (e) { /* bỏ qua */ } };
+  const bioDevice = () => /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android' : 'Máy tính';
+  function bioError(e, msgId) {
+    const msg = e && (e.name === 'NotAllowedError' || e.name === 'AbortError') ? 'Đã hủy hoặc Face ID / vân tay không nhận diện được. Hãy thử lại hoặc dùng mật khẩu.'
+      : e && e.name === 'InvalidStateError' ? 'Thiết bị này đã đăng ký sinh trắc rồi.'
+      : e && e.name === 'NotSupportedError' ? 'Thiết bị hoặc trình duyệt không hỗ trợ khóa ES256 / Face ID.'
+      : (e && e.message) || 'Không thực hiện được. Vui lòng dùng mật khẩu.';
+    setMsg(msgId, msg, true);
+  }
+  async function bioRefreshLoginBtn() {
+    let show = false;
+    try { show = bioSupported() && !!bioLocal() && (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch (e) { show = false; }
+    $('bioWrap').classList.toggle('hidden', !show);
+  }
+  $('bioLoginBtn').addEventListener('click', async () => {
+    const loc = bioLocal(); if (!loc) { bioRefreshLoginBtn(); return; }
+    setMsg('loginMsg', ''); $('bioLoginBtn').disabled = true;
+    try {
+      const c = await api('bioChallenge', { purpose: 'login' });
+      const cred = await navigator.credentials.get({ publicKey: { challenge: fromB64u(c.challenge), rpId: location.hostname, allowCredentials: [{ type: 'public-key', id: fromB64u(loc.credId) }], userVerification: 'required', timeout: 60000 } });
+      const r = await api('bioLogin', { challengeId: c.challengeId, rpId: location.hostname, credentialId: b64u(cred.rawId), clientDataJSON: b64u(cred.response.clientDataJSON), authenticatorData: b64u(cred.response.authenticatorData), signature: b64u(cred.response.signature) });
+      Session.set(r.token, r.user); $('password').value = ''; enterApp();
+    } catch (e) { bioError(e, 'loginMsg'); }
+    $('bioLoginBtn').disabled = false;
+  });
+  async function openBio() {
+    setMsg('bioMsg', ''); $('bioEnableBtn').classList.add('hidden'); $('bioDisableBtn').classList.add('hidden');
+    $('bioStatus').textContent = 'Đang kiểm tra…'; openDialog($('bioDialog'));
+    if (!bioSupported()) { $('bioStatus').textContent = 'Thiết bị / trình duyệt này không hỗ trợ Face ID hoặc vân tay (cần HTTPS và Safari/Chrome mới).'; return; }
+    let enabled = false;
+    try { const r = await api('bioList'); const loc = bioLocal(); enabled = !!(loc && r.rows.some(x => x.id === loc.credId)); if (loc && !enabled) bioSave(null); } catch (e) { handleError(e); }
+    $('bioStatus').textContent = enabled ? '✅ Đã bật trên thiết bị này.' : 'Chưa bật trên thiết bị này.';
+    $('bioEnableBtn').classList.toggle('hidden', enabled); $('bioDisableBtn').classList.toggle('hidden', !enabled);
+  }
+  $('bioBtn').addEventListener('click', openBio);
+  $('bioEnableBtn').addEventListener('click', async () => {
+    setMsg('bioMsg', ''); $('bioEnableBtn').disabled = true;
+    try {
+      const u = Session.user || {}, c = await api('bioRegisterStart');
+      const cred = await navigator.credentials.create({ publicKey: {
+        rp: { id: location.hostname, name: 'Quản lý thu chi' },
+        user: { id: new TextEncoder().encode(u.phone || 'user'), name: u.phone || 'user', displayName: u.name || u.phone || 'Người dùng' },
+        challenge: fromB64u(c.challenge), pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
+        attestation: 'none', timeout: 60000
+      } });
+      const r = await api('bioRegister', { challengeId: c.challengeId, rpId: location.hostname, credentialId: b64u(cred.rawId), clientDataJSON: b64u(cred.response.clientDataJSON), attestationObject: b64u(cred.response.attestationObject), deviceName: bioDevice() });
+      bioSave({ credId: r.credentialId, phone: u.phone });
+      toast('Đã bật đăng nhập bằng Face ID / vân tay'); closeDialog($('bioDialog'));
+    } catch (e) { bioError(e, 'bioMsg'); }
+    $('bioEnableBtn').disabled = false;
+  });
+  $('bioDisableBtn').addEventListener('click', async () => {
+    const loc = bioLocal(); setMsg('bioMsg', ''); $('bioDisableBtn').disabled = true;
+    try { if (loc) await api('bioRemove', { credentialId: loc.credId }); bioSave(null); toast('Đã tắt Face ID / vân tay trên thiết bị này'); closeDialog($('bioDialog')); }
+    catch (e) { bioError(e, 'bioMsg'); }
+    $('bioDisableBtn').disabled = false;
+  });
+  bioRefreshLoginBtn();
+
   $('loginForm').addEventListener('submit', async ev => {
     ev.preventDefault(); setMsg('loginMsg', '');
     $('loginBtn').disabled = true;
