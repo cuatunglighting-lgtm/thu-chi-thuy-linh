@@ -177,9 +177,9 @@ dialog h2{margin:0 0 4px}
 .btn.big{min-height:64px;font-size:17px}
 .grid.fam{min-width:0;width:100%;table-layout:fixed;font-size:13px}
 .grid.fam th,.grid.fam td{padding:8px 5px}
-.grid.fam th:nth-child(1){width:34px}.grid.fam th:nth-child(2){width:84px}.grid.fam th:nth-child(4){width:98px}
+.grid.fam th:nth-child(1){width:34px}.grid.fam th:nth-child(2){width:84px}.grid.fam th:nth-child(4){width:98px}.grid.fam th:nth-child(5){width:52px}
 .grid.fam td{overflow-wrap:anywhere}
-@media (min-width:900px){.grid.fam th:nth-child(1){width:60px}.grid.fam th:nth-child(2){width:130px}.grid.fam th:nth-child(4){width:150px}}
+@media (min-width:900px){.grid.fam th:nth-child(1){width:60px}.grid.fam th:nth-child(2){width:130px}.grid.fam th:nth-child(4){width:150px}.grid.fam th:nth-child(5){width:80px}}
 
 .dup-warn{display:flex;flex-direction:column;gap:2px;margin-top:8px;padding:10px 12px;border-radius:12px;background:#fff4e0;border:1px solid #f0b445;color:#b3261e;font-size:15px}
 .dup-warn b{font-size:16px}.dup-warn span{font-weight:800;color:#c2410c}
