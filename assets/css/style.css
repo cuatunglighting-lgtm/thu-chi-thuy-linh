@@ -236,3 +236,6 @@ dialog h2{margin:0 0 4px}
 }
 @media (min-width:1400px){ .tiles{grid-template-columns:repeat(3,1fr)} main{max-width:1280px} }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.sync-badge{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;background:#203632;color:#fff;font-size:13px;padding:7px 14px;border-radius:20px;z-index:50;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.sync-badge.hidden{display:none}

@@ -176,10 +176,17 @@
 
   async function ensureCustomers(force) {
     if (state.customersLoaded && !force) return;
+    if (!state.customers.length) { // hiện ngay danh sách đã lưu lần trước, rồi cập nhật khi máy chủ trả lời
+      try {
+        const c = JSON.parse(localStorage.getItem('tl_cust_v1') || 'null');
+        if (c && c.u === (Session.user && Session.user.phone) && Array.isArray(c.rows)) { state.customers = c.rows.map(x => ({ id: x.id, name: x.name, phone: x.phone, _n: norm(x.name) })); pickers.forEach(p => p.refresh()); }
+      } catch (e) { /* bỏ qua */ }
+    }
     try {
       const r = await api('customerOptions');
       state.customers = r.rows.map(c => ({ id: c.id, name: c.name, phone: c.phone, _n: norm(c.name) }));
       state.customersLoaded = true;
+      try { localStorage.setItem('tl_cust_v1', JSON.stringify({ u: Session.user && Session.user.phone, rows: r.rows.map(c => ({ id: c.id, name: c.name, phone: c.phone })) })); } catch (e) { /* bỏ qua */ }
       pickers.forEach(p => p.refresh());
     } catch (e) { if (e.code === 'AUTH') handleError(e); }
   }
@@ -347,13 +354,12 @@
     if (!amount) { setMsg('txMsg', 'Vui lòng nhập số tiền hợp lệ.', true); return; }
     const type = state.addType, sel = $('purposeSel').value || PURPOSES[state.addType][0], other = $('purpose').value.trim();
     if (isOther(sel) && !other) { setMsg('txMsg', 'Vui lòng tự điền nội dung cho mục "' + sel + '".', true); $('purpose').focus(); return; }
-    $('txSave').disabled = true;
-    const r = await guard(() => api('createTransaction', {
+    // Lưu một chạm: báo đã lưu và quay lại ngay, gửi lên máy chủ ở nền (xem Outbox trong api.js).
+    Outbox.add('createTransaction', {
       type: type, date: $('txDate').value, customerId: cust.id, purpose: isOther(sel) ? other : sel, group: sel,
       amount: amount, method: $('method').value, note: $('note').value.trim()
-    }), 'txMsg');
-    $('txSave').disabled = false;
-    if (r) { toast(type === 'CHI' ? 'Đã lưu khoản chi' : 'Đã lưu khoản thu'); nav.back(); }
+    });
+    toast(type === 'CHI' ? 'Đã lưu khoản chi' : 'Đã lưu khoản thu'); nav.back();
   });
   function openCustomerDialog(c) {
     $('customerForm').reset(); setMsg('customerMsg', '');
@@ -923,10 +929,8 @@
     const content = $('faContent').value.trim(), amount = amountVal($('faAmount'));
     if (!content) { setMsg('faMsg', 'Vui lòng nhập nội dung.', true); return; }
     if (!amount) { setMsg('faMsg', 'Vui lòng nhập số tiền hợp lệ.', true); return; }
-    $('faSave').disabled = true;
-    const r = await guard(() => api('createFamily', { kind: FM.kind, date: $('faDate').value, content: content, amount: amount }), 'faMsg');
-    $('faSave').disabled = false;
-    if (r) { toast(FM.kind === 'QUY' ? 'Đã lưu vào quỹ tiền mặt' : 'Đã lưu chi tiêu'); nav.back(); }
+    Outbox.add('createFamily', { kind: FM.kind, date: $('faDate').value, content: content, amount: amount });
+    toast(FM.kind === 'QUY' ? 'Đã lưu vào quỹ tiền mặt' : 'Đã lưu chi tiêu'); nav.back();
   });
   (function () {
     const s = $('fpYear'); lunarYearList().forEach(y => s.appendChild(el('option', { value: String(y), text: 'Năm ' + y })));
@@ -1006,6 +1010,9 @@
   $('frPdf').addEventListener('click', () => doExportFam('PDF'));
   $('frXlsx').addEventListener('click', () => doExportFam('XLSX'));
 
+  Outbox.onFail = (e, job) => toast('Không lưu được một khoản: ' + e.message + ' (' + (job.params.amount ? money(job.params.amount) : '') + ')', true);
+  Outbox.onAuth = () => { /* hết phiên: khoản được giữ lại, tự gửi sau khi đăng nhập lại */ };
+  Outbox.store(Outbox.list()); Outbox.kick();
   const ENTER = {
     home: () => { loadHome(); },
     add: enterAdd,
@@ -1029,6 +1036,7 @@
     $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden');
     $('password').value = ''; hidePasswords(); setMsg('loginMsg', msg || '', !!msg);
     state.customers = []; state.customersLoaded = false; state.last = null; state.file = null;
+    try { localStorage.removeItem('tl_cust_v1'); } catch (e) { /* bỏ qua */ }
     if (typeof bioRefreshLoginBtn === 'function') bioRefreshLoginBtn();
   }
   async function enterApp() {
@@ -1040,8 +1048,14 @@
     $('versionInfo').textContent = 'Phiên bản ' + CFG.FRONTEND_VERSION + ' · đăng nhập giữ ' + CFG.SESSION_MINUTES + ' phút';
     nav.reset();
     if (u.mustChange) openPassword(true);
-    try { const m = await api('meta'); state.meta = { groupsThu: m.groupsThu, groupsChi: m.groupsChi, methods: m.methods }; } catch (e) { handleError(e); }
+    // Mở nhanh: dùng ngay danh mục + danh sách khách đã lưu trong máy, đồng thời tải mới song song ở nền.
+    try { const c = JSON.parse(localStorage.getItem('tl_meta_v1') || 'null'); if (c && c.methods) state.meta = c; } catch (e) { /* bỏ qua */ }
+    Outbox.kick();
     ensureCustomers(true);
+    try {
+      const m = await api('meta'); state.meta = { groupsThu: m.groupsThu, groupsChi: m.groupsChi, methods: m.methods };
+      try { localStorage.setItem('tl_meta_v1', JSON.stringify(state.meta)); } catch (e) { /* bỏ qua */ }
+    } catch (e) { handleError(e); }
   }
   /* ---------- Đăng nhập Face ID / vân tay (WebAuthn) — chỉ thêm, không thay đăng nhập mật khẩu ---------- */
   const BIO_KEY = 'tl_bio_v1';

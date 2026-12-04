@@ -35,6 +35,8 @@ const Session = {
 };
 
 async function api(action, params, opts) {
+  // Đọc dữ liệu luôn đợi các khoản đang lưu nền xong để không thấy số liệu cũ.
+  if (!Outbox.WRITES.has(action) && Outbox.running) { try { await Outbox.running; } catch (e) { /* bỏ qua */ } }
   const cfg = window.APP_CONFIG;
   if (!cfg.API_URL) throw apiError('Chưa cấu hình API_URL trong assets/js/config.js.', 'CONFIG');
   const ctrl = new AbortController();
@@ -66,3 +68,55 @@ function apiError(message, code) {
   e.code = code;
   return e;
 }
+
+/* Hàng đợi lưu nền: bấm Lưu là xong ngay (một chạm), dữ liệu được gửi lên máy chủ ngay phía sau.
+ * Mỗi khoản có requestId nên gửi lại khi mạng chập chờn không bao giờ bị ghi trùng. Chưa gửi được thì giữ lại trong máy và tự gửi lại. */
+const Outbox = {
+  KEY: 'tl_outbox_v1',
+  WRITES: new Set(['createTransaction', 'createFamily']),
+  running: null,
+  timer: 0,
+  list() { try { return JSON.parse(localStorage.getItem(this.KEY) || '[]'); } catch (e) { return []; } },
+  store(l) { try { localStorage.setItem(this.KEY, JSON.stringify(l)); } catch (e) { /* bỏ qua */ } this.badge(l.length); },
+  badge(n) {
+    const b = document.getElementById('syncBadge');
+    if (!b) return;
+    b.textContent = n ? '⏳ Đang lưu ' + n + ' khoản…' : '';
+    b.classList.toggle('hidden', !n);
+  },
+  uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); },
+  add(action, params, onFail) {
+    const l = this.list();
+    l.push({ action: action, params: Object.assign({ requestId: this.uid() }, params) });
+    this.store(l);
+    this.onFail = onFail || this.onFail;
+    this.kick();
+  },
+  kick() {
+    if (this.running || !Session.token || !this.list().length) return;
+    this.running = this.run().finally(() => { this.running = null; });
+  },
+  async run() {
+    clearTimeout(this.timer);
+    for (;;) {
+      const l = this.list();
+      if (!l.length) break;
+      const j = l[0];
+      try {
+        await api(j.action, j.params, { timeout: 60000 });
+        this.store(this.list().slice(1));
+        if (this.onDone) this.onDone(j);
+      } catch (e) {
+        if (e.code === 'NETWORK' || e.code === 'BAD_RESPONSE' || e.code === 'AUTH') {
+          this.timer = setTimeout(() => this.kick(), 6000); // giữ lại và thử lại
+          if (e.code === 'AUTH' && this.onAuth) this.onAuth(e);
+          break;
+        }
+        this.store(this.list().slice(1)); // lỗi nghiệp vụ: bỏ khoản này và báo cho người dùng
+        if (this.onFail) this.onFail(e, j);
+      }
+    }
+  }
+};
+window.addEventListener('online', () => Outbox.kick());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) Outbox.kick(); });
