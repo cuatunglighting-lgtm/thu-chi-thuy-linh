@@ -239,3 +239,15 @@ dialog h2{margin:0 0 4px}
 
 .sync-badge{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;background:#203632;color:#fff;font-size:13px;padding:7px 14px;border-radius:20px;z-index:50;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .sync-badge.hidden{display:none}
+
+.link-btn{display:block;margin:10px auto 0;background:none;border:0;color:var(--green2);font:inherit;font-size:14px;font-weight:700;padding:8px;cursor:pointer;text-decoration:underline}
+.quick-amts{display:flex;gap:6px;margin-top:6px}
+.quick-amts.hidden{display:none}
+.quick-amts button{flex:1;min-width:0;min-height:38px;border:1px solid var(--green2);background:#f1f7f2;color:var(--green2);border-radius:10px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;padding:0 2px}
+.quick-amts button:active{background:#dcecdf}
+.item.reset-req{border-color:#e0a800;background:#fffaf0}
+.reset-note{font-size:13px;font-weight:700;color:#8a5a00;margin-bottom:6px}
+/* Ô tìm kiếm: luôn có nền xanh nhạt để dễ nhìn, đậm hơn một chút khi bấm vào */
+input.filter,.combo input{background:#e6f2e9;border-color:#a9cdb2}
+input.filter::placeholder,.combo input::placeholder{color:#5f7a68}
+input.filter:focus,.combo input:focus{background:#d9edde;border-color:var(--green2)}

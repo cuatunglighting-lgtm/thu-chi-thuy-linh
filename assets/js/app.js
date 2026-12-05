@@ -15,7 +15,7 @@
   function el(tag, props, kids) {
     const e = document.createElement(tag);
     if (props) for (const k in props) { if (k === 'class') e.className = props[k]; else if (k === 'text') e.textContent = props[k]; else e.setAttribute(k, props[k]); }
-    (kids || []).forEach(c => e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c));
+    (kids || []).filter(Boolean).forEach(c => e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c));
     return e;
   }
   const clear = n => { while (n.firstChild) n.removeChild(n.firstChild); };
@@ -336,6 +336,19 @@
   }
   $('txDate').addEventListener('change', checkDup);
   $('pickAdd').addEventListener('input', hideDup);
+  // Chọn nhanh số tiền khi Ghi chi: hiện một hàng 50k/100k/200k/500k ngay dưới ô số tiền.
+  (function () {
+    const box = $('quickAmts'), inp = $('amount');
+    const fmt = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const show = () => box.classList.toggle('hidden', state.addType !== 'CHI');
+    inp.addEventListener('focus', show);
+    inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) box.classList.add('hidden'); }, 200));
+    box.addEventListener('pointerdown', e => e.preventDefault()); // giữ bàn phím, không mất focus
+    box.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      inp.value = fmt(b.dataset.amt); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.focus();
+    });
+  })();
   function enterAdd(ctx) {
     state.addType = ctx.type === 'CHI' ? 'CHI' : 'THU';
     const chi = state.addType === 'CHI';
@@ -640,9 +653,10 @@
         const x = await guard(() => api('adminResetPassword', { phone: u.phone }));
         if (x) showInfo('Mật khẩu tạm', u.name + ' (' + u.phone + ')\nMật khẩu tạm: ' + x.tempPassword + '\nNgười dùng phải đổi mật khẩu khi đăng nhập.');
       });
-      box.appendChild(el('div', { class: 'item' }, [
+      box.appendChild(el('div', { class: 'item' + (u.resetRequested ? ' reset-req' : '') }, [
+        u.resetRequested ? el('div', { class: 'reset-note', text: '🔔 Đang xin cấp lại mật khẩu — bấm "Cấp lại mật khẩu"' }) : null,
         el('div', { class: 'top' }, [el('span', { class: 'name', text: u.name }), el('span', { class: 'badge' + (locked ? ' warn' : ''), text: locked ? 'Đã khóa' : (u.role === 'ADMIN' ? 'Quản trị' : 'Nhân viên') })]),
-        el('div', { class: 'sub', text: u.phone + (u.mustChange ? ' · chờ đổi mật khẩu' : '') }), actions
+        el('div', { class: 'sub', text: u.phone + (u.email ? ' · ' + u.email : ' · chưa có email') + (u.mustChange ? ' · chờ đổi mật khẩu' : '') }), actions
       ]));
     });
   }
@@ -654,7 +668,7 @@
     $('userTitle').textContent = u ? 'Sửa tài khoản' : 'Tài khoản mới';
     $('userSubmit').textContent = u ? 'Lưu thay đổi' : 'Tạo tài khoản';
     $('uPhone').readOnly = !!u;
-    if (u) { $('uPhone').value = u.phone; $('uName').value = u.name; $('uRole').value = u.role === 'ADMIN' ? 'ADMIN' : 'USER'; }
+    if (u) { $('uPhone').value = u.phone; $('uName').value = u.name; $('uEmail').value = u.email || ''; $('uRole').value = u.role === 'ADMIN' ? 'ADMIN' : 'USER'; }
     openDialog($('userDialog'));
   }
   $('addUser').addEventListener('click', () => openUserDialog(null));
@@ -668,11 +682,11 @@
   });
   async function submitUser() {
     if ($('uEditing').value) {
-      const ok = await guard(() => api('adminUpdateUser', { phone: $('uEditing').value, name: $('uName').value.trim(), role: $('uRole').value }), 'userMsg');
+      const ok = await guard(() => api('adminUpdateUser', { phone: $('uEditing').value, name: $('uName').value.trim(), role: $('uRole').value, email: $('uEmail').value.trim() }), 'userMsg');
       if (ok) { closeDialog($('userDialog')); toast('Đã cập nhật tài khoản'); loadUsers(); }
       return;
     }
-    const r = await guard(() => api('adminCreateUser', { phone: $('uPhone').value.trim(), name: $('uName').value.trim(), role: $('uRole').value }), 'userMsg');
+    const r = await guard(() => api('adminCreateUser', { phone: $('uPhone').value.trim(), name: $('uName').value.trim(), role: $('uRole').value, email: $('uEmail').value.trim() }), 'userMsg');
     if (!r) return;
     closeDialog($('userDialog'));
     showInfo('Đã tạo tài khoản', $('uName').value.trim() + ' (' + $('uPhone').value.trim() + ')\nMật khẩu tạm: ' + r.tempPassword + '\nNgười dùng phải đổi mật khẩu khi đăng nhập lần đầu.');
@@ -1049,6 +1063,33 @@
     customers: () => { state.custQuery = ''; $('customerFilter').value = ''; loadCustomers(false); },
     users: () => { loadUsers(); }
   };
+
+  /* ---------- Quên mật khẩu: bước 1 gửi mã qua email, bước 2 nhập mã + mật khẩu mới ---------- */
+  const FG = { step: 1 };
+  function forgotStep(n) {
+    FG.step = n;
+    $('forgotStep2').classList.toggle('hidden', n !== 2);
+    $('forgotPhone').readOnly = n === 2;
+    $('forgotSend').textContent = n === 2 ? 'Đặt mật khẩu mới' : 'Gửi mã';
+    $('forgotSend').disabled = false;
+    $('forgotCode').required = $('forgotNew').required = n === 2;
+  }
+  $('forgotBtn').addEventListener('click', () => { $('forgotPhone').value = $('phone').value.trim(); $('forgotCode').value = ''; $('forgotNew').value = ''; setMsg('forgotMsg', ''); forgotStep(1); openDialog($('forgotDialog')); });
+  $('forgotCancel').addEventListener('click', () => closeDialog($('forgotDialog')));
+  $('forgotForm').addEventListener('submit', async ev => {
+    ev.preventDefault(); setMsg('forgotMsg', '');
+    $('forgotSend').disabled = true;
+    try {
+      if (FG.step === 1) {
+        const r = await api('forgotRequest', { phone: $('forgotPhone').value.trim() });
+        setMsg('forgotMsg', r.message || 'Đã gửi yêu cầu.'); forgotStep(2);
+      } else {
+        await api('forgotReset', { phone: $('forgotPhone').value.trim(), code: $('forgotCode').value.trim(), newPassword: $('forgotNew').value });
+        closeDialog($('forgotDialog')); $('phone').value = $('forgotPhone').value.trim(); $('password').value = '';
+        setMsg('loginMsg', 'Đã đặt mật khẩu mới. Hãy đăng nhập.'); $('password').focus();
+      }
+    } catch (e) { setMsg('forgotMsg', e.message, true); $('forgotSend').disabled = false; }
+  });
 
   /* ---------- Đăng nhập / vào ứng dụng ---------- */
   function toLogin(msg) {

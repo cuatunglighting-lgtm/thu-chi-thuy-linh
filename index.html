@@ -32,6 +32,7 @@
         <div class="pw"><input id="password" type="password" autocomplete="current-password" required><button type="button" class="eye" data-eye aria-label="Hiện mật khẩu" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg></button></div>
       </label>
       <button class="btn primary full" id="loginBtn">Đăng nhập</button>
+      <button type="button" class="link-btn" id="forgotBtn">Quên mật khẩu?</button>
       <p id="loginMsg" class="message" role="alert"></p>
     </form>
     <div class="bio-wrap hidden" id="bioWrap">
@@ -106,6 +107,7 @@
           <label id="purposeOtherWrap" class="hidden"><span>Nội dung khác <b class="req">*</b></span><input id="purpose" maxlength="200" placeholder="Tự điền nội dung"></label>
           <label><span>Số tiền (VND) <b class="req">*</b></span>
             <input id="amount" type="text" inputmode="numeric" placeholder="0" required>
+            <span class="quick-amts hidden" id="quickAmts"><button type="button" data-amt="50000">50.000</button><button type="button" data-amt="100000">100.000</button><button type="button" data-amt="200000">200.000</button><button type="button" data-amt="500000">500.000</button></span>
             <span class="words" id="amountWords"></span>
           </label>
           <label><span>Phương thức</span><select id="method"></select></label>
@@ -476,12 +478,27 @@
   </form>
 </dialog>
 
+<dialog id="forgotDialog">
+  <form id="forgotForm" class="form">
+    <h2>Quên mật khẩu</h2>
+    <p class="muted" id="forgotHint">Nhập số điện thoại đăng nhập. Mã xác nhận sẽ gửi tới email của tài khoản.</p>
+    <label><span>Số điện thoại</span><input id="forgotPhone" type="tel" inputmode="tel" autocomplete="username" required></label>
+    <div id="forgotStep2" class="hidden">
+      <label><span>Mã xác nhận (6 số trong email)</span><input id="forgotCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
+      <label><span>Mật khẩu mới</span><input id="forgotNew" type="password" autocomplete="new-password" minlength="8"></label>
+    </div>
+    <p id="forgotMsg" class="message" role="alert"></p>
+    <div class="row2"><button type="button" class="btn outline" id="forgotCancel">Đóng</button><button class="btn primary" id="forgotSend">Gửi mã</button></div>
+  </form>
+</dialog>
+
 <dialog id="userDialog">
   <form id="userForm" class="form">
     <h2 id="userTitle">Tài khoản mới</h2>
     <input type="hidden" id="uEditing">
     <label><span>Số điện thoại</span><input id="uPhone" type="tel" inputmode="tel" required></label>
     <label><span>Họ tên</span><input id="uName" maxlength="80" required></label>
+    <label><span>Email (để nhận mã khi quên mật khẩu)</span><input id="uEmail" type="email" inputmode="email" autocapitalize="none" autocomplete="off" maxlength="120" placeholder="ten@gmail.com"></label>
     <label><span>Vai trò</span><select id="uRole"><option value="USER">USER</option><option value="ADMIN">ADMIN</option></select></label>
     <button class="btn primary full" id="userSubmit">Tạo tài khoản</button>
     <button type="button" class="btn ghost full" data-close>Đóng</button>

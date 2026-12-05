@@ -5,7 +5,7 @@
 window.APP_CONFIG = {
   API_URL: 'https://script.google.com/macros/s/AKfycbz6QJah87UWPy01pt4TWp8ooLkvQiopG-_Er3sFoLeY23CHlunI8G9SPMKDZ4OZY5_B0w/exec',
   EXPECTED_API_MAJOR: 8,  // phải khớp apiMajor mà Code.gs trả về từ action "ping"
-  FRONTEND_VERSION: '8.9.1',
+  FRONTEND_VERSION: '8.11.0',
   SESSION_MINUTES: 60,    // giữ đăng nhập 60 phút kể từ thao tác cuối, kể cả khi đóng trình duyệt/ứng dụng
   REQUEST_TIMEOUT_MS: 45000,
   EXPORT_TIMEOUT_MS: 120000
