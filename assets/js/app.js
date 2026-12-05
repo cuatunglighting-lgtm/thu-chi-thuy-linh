@@ -336,11 +336,11 @@
   }
   $('txDate').addEventListener('change', checkDup);
   $('pickAdd').addEventListener('input', hideDup);
-  // Chọn nhanh số tiền khi Ghi chi: hiện một hàng 50k/100k/200k/500k ngay dưới ô số tiền.
+  // Chọn nhanh số tiền (Ghi thu và Ghi chi): hiện một hàng 50k/100k/200k/500k ngay dưới ô số tiền.
   (function () {
     const box = $('quickAmts'), inp = $('amount');
     const fmt = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    const show = () => box.classList.toggle('hidden', state.addType !== 'CHI');
+    const show = () => box.classList.remove('hidden'); // áp dụng cho cả Ghi thu và Ghi chi
     inp.addEventListener('focus', show);
     inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) box.classList.add('hidden'); }, 200));
     box.addEventListener('pointerdown', e => e.preventDefault()); // giữ bàn phím, không mất focus
