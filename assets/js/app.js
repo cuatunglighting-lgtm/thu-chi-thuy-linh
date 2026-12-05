@@ -296,10 +296,17 @@
     const today = todayStr(), l = Lunar.toLunar(today);
     $('homePeriod').textContent = 'Ngày ' + Lunar.format(today) + ' âm lịch (dương lịch ' + vnDate(today) + ')';
     home.method = 'cash';
+    if (home.day === today && home.data) showHome(); // hiện ngay số liệu đã có, cập nhật lại ngay sau đó
     try {
-      home.data = await api('dashboard', { start: today, end: today });
+      home.data = await api('dashboard', { start: today, end: today }); home.day = today;
       showHome();
     } catch (e) { handleError(e); }
+  }
+  // Cộng thẳng khoản vừa lưu vào số liệu đang hiển thị (không chờ máy chủ); lần tải kế tiếp sẽ đối chiếu lại.
+  function bumpHome(type, date, amount, method) {
+    if (!home.data || home.day !== todayStr() || date !== home.day) return;
+    const d = home.data, k = method === 'Tiền mặt' ? 'cash' : 'bank', s = type === 'THU' ? 1 : -1;
+    [d, d[k]].forEach(o => { if (!o) return; if (type === 'THU') { o.thu += amount; o.countThu++; } else { o.chi += amount; o.countChi++; } o.balance += s * amount; });
   }
   document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
     nav.go(b.dataset.go, { type: b.dataset.type, mode: b.dataset.mode, kind: b.dataset.kind });
@@ -359,6 +366,7 @@
       type: type, date: $('txDate').value, customerId: cust.id, purpose: isOther(sel) ? other : sel, group: sel,
       amount: amount, method: $('method').value, note: $('note').value.trim()
     });
+    bumpHome(type, $('txDate').value, amount, $('method').value);
     toast(type === 'CHI' ? 'Đã lưu khoản chi' : 'Đã lưu khoản thu'); nav.back();
   });
   function openCustomerDialog(c) {
@@ -912,10 +920,22 @@
 
   /* ---------- Chi tiêu gia đình ---------- */
   const FM = { kind: 'CHI', mode: 'search', period: 'NGAY', type: 'CHI', last: null };
+  const FS = { day: '', label: '', quy: 0, chi: 0, bal: 0 };
+  function showFam() {
+    if (FS.label) $('famToday').textContent = 'Hôm nay: ' + FS.label;
+    $('fsQuy').textContent = money(FS.quy); $('fsChi').textContent = money(FS.chi); $('fsBal').textContent = money(FS.bal);
+  }
   async function loadFamily() {
-    const r = await guard(() => api('familyReport', { kind: 'CHI', period: 'NGAY', date: todayStr() })); if (!r) return;
-    $('famToday').textContent = 'Hôm nay: ' + r.label;
-    $('fsQuy').textContent = money(r.quy.amount); $('fsChi').textContent = money(r.chi.amount); $('fsBal').textContent = money(r.fundEnd);
+    const today = todayStr();
+    if (FS.day === today) showFam(); // hiện ngay số đã biết, không chờ máy chủ
+    let r;
+    try { r = await api('familyReport', { kind: 'CHI', period: 'NGAY', date: today }); } catch (e) { handleError(e); return; }
+    Object.assign(FS, { day: today, label: r.label, quy: r.quy.amount, chi: r.chi.amount, bal: r.fundEnd }); showFam();
+  }
+  function bumpFam(kind, date, amount) {
+    if (FS.day !== todayStr()) return;
+    if (date === FS.day) { if (kind === 'QUY') FS.quy += amount; else FS.chi += amount; }
+    if (date <= FS.day) FS.bal += kind === 'QUY' ? amount : -amount;
   }
   lunarPicker($('faDate')); lunarPicker($('fpDate')); bindAmount($('faAmount'));
   $('faAmount').addEventListener('input', () => { const v = amountVal($('faAmount')); $('faWords').textContent = Number.isSafeInteger(v) && v > 0 ? readNumberVi(v) : ''; });
@@ -930,6 +950,7 @@
     if (!content) { setMsg('faMsg', 'Vui lòng nhập nội dung.', true); return; }
     if (!amount) { setMsg('faMsg', 'Vui lòng nhập số tiền hợp lệ.', true); return; }
     Outbox.add('createFamily', { kind: FM.kind, date: $('faDate').value, content: content, amount: amount });
+    bumpFam(FM.kind, $('faDate').value, amount);
     toast(FM.kind === 'QUY' ? 'Đã lưu vào quỹ tiền mặt' : 'Đã lưu chi tiêu'); nav.back();
   });
   (function () {
