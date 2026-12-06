@@ -251,3 +251,54 @@ dialog h2{margin:0 0 4px}
 input.filter,.combo input{background:#e6f2e9;border-color:#a9cdb2}
 input.filter::placeholder,.combo input::placeholder{color:#5f7a68}
 input.filter:focus,.combo input:focus{background:#d9edde;border-color:var(--green2)}
+
+.detailbtn{display:block;width:100%;margin:10px 0;padding:13px;border-radius:14px;border:2px solid var(--green2);background:#eaf5ee;color:var(--green2);font:inherit;font-size:15px;font-weight:800;text-align:center;cursor:pointer}
+.detailbtn:active{background:#d9eddf}.detailbtn.hidden{display:none}
+.gd-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#55645e;margin:6px 0}
+.gd-legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px;border:1px solid #c9d3cc}
+.gd-legend i.has{background:#e7f4ea}.gd-legend i.no{background:#b5382b;border-color:#b5382b}
+.gd-scroll{overflow:auto;max-height:64vh;border:1px solid var(--grid);border-radius:12px;-webkit-overflow-scrolling:touch}
+table.gd{border-collapse:separate;border-spacing:0;font-size:12px;white-space:nowrap}
+.gd th,.gd td{border-right:1px solid #c9d3cc;border-bottom:1px solid #c9d3cc;padding:0 4px;height:32px;text-align:center}
+.gd th{background:#173d38;color:#fff;font-weight:800;position:sticky;top:0;z-index:2}
+.gd th.nod{background:#b5382b}
+.gd td.d{min-width:46px;font-weight:700;color:#14633b}
+.gd td.d.has{background:#e7f4ea}
+.gd .stt{width:32px;min-width:32px;position:sticky;left:0;background:#fff;z-index:1}
+.gd .nm{min-width:96px;max-width:130px;overflow:hidden;text-overflow:ellipsis;text-align:left;padding-left:6px;position:sticky;left:32px;background:#fff;z-index:1;font-weight:700;border-right:2px solid #9fb3a8}
+.gd th.stt,.gd th.nm{background:#173d38;z-index:3}
+.gd .tt{min-width:84px;position:sticky;right:0;background:#fff7e0;font-weight:800;border-left:2px solid #9fb3a8;z-index:1}
+.gd th.tt{background:#8a5a00;z-index:3}
+.gd tr.foot td{background:#eef3ef;font-weight:800;color:#173d38;position:sticky;bottom:0}
+.gd tr.foot td.d.no{background:#fdeceb;color:#b5382b}.gd tr.foot td.nm,.gd tr.foot td.stt{background:#e0ebe3;z-index:3}.gd tr.foot td.tt{z-index:3;background:#f3e9c9}
+.gd-empty{padding:18px!important;color:#71827c;position:static}
+@media (min-width:900px){.gd-scroll{max-height:70vh}.gd td.d{min-width:52px}}
+/* Bảng lịch tháng trên điện thoại: thu hẹp cột ghim để còn chỗ cho các ngày */
+@media (max-width:600px){
+  #scr-grid .card{padding:12px 8px}
+  .gd{font-size:11px}.gd th,.gd td{padding:0 3px;height:30px}
+  .gd .stt{width:26px;min-width:26px}
+  .gd .nm{left:26px;min-width:76px;max-width:76px;padding-left:4px;font-size:11px}
+  .gd .tt{min-width:68px}
+  .gd td.d{min-width:40px}
+}
+
+/* Máy tính (Windows/laptop): bảng lịch tháng trải hết chiều rộng màn hình */
+@media (min-width:900px){
+  body[data-screen=grid] .topbar{padding-left:20px;padding-right:20px}
+  body[data-screen=grid] main{max-width:none;padding:14px 12px 24px}
+  body[data-screen=grid] #scr-grid .card{padding:14px 14px 18px;max-width:none}
+  body[data-screen=grid] .gd-scroll{max-height:calc(100vh - 270px);min-height:300px}
+  table.gd{width:100%;font-size:13px}
+  .gd th,.gd td{height:34px}
+  .gd td.d{min-width:30px;padding:0 1px;font-size:12px}
+  .gd .stt{width:40px;min-width:40px}
+  .gd .nm{left:40px;min-width:140px;max-width:220px;font-size:13px}
+  .gd .tt{min-width:96px}
+  #scr-grid .seg{max-width:420px}
+  #scr-grid .row2{max-width:420px;margin-left:auto}
+}
+
+@media (min-width:900px){
+  #scr-loanadd .card,#scr-lfilter .card,#scr-famadd .card,#scr-ffilter .card{max-width:760px;margin-left:auto;margin-right:auto}
+}

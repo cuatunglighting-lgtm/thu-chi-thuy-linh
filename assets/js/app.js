@@ -55,7 +55,7 @@
   }));
 
   /* ---------- Điều hướng: mỗi chức năng một màn hình, có nút Quay lại ---------- */
-  const TITLES = { home: '', add: 'Ghi giao dịch', filter: 'Tìm kiếm', result: 'Kết quả', collect: 'Đã thu / Chưa thu', loans: 'Khách vay', family: 'Chi tiêu gia đình', famadd: 'Ghi chép', ffilter: 'Thống kê', fresult: 'Kết quả', loanadd: 'Khoản vay', lfilter: 'Khoản vay', lresult: 'Kết quả', customers: 'Khách hàng', users: 'Tài khoản' };
+  const TITLES = { home: '', grid: 'Chi tiết theo ngày', add: 'Ghi giao dịch', filter: 'Tìm kiếm', result: 'Kết quả', collect: 'Đã thu / Chưa thu', loans: 'Khách vay', family: 'Chi tiêu gia đình', famadd: 'Ghi chép', ffilter: 'Thống kê', fresult: 'Kết quả', loanadd: 'Khoản vay', lfilter: 'Khoản vay', lresult: 'Kết quả', customers: 'Khách hàng', users: 'Tài khoản' };
   const nav = {
     stack: [],
     reset() { this.stack = [{ name: 'home', ctx: {} }]; try { history.replaceState({ d: 1 }, ''); } catch (e) { /* bỏ qua */ } this.show(); },
@@ -70,6 +70,7 @@
     show() {
       const c = this.cur(), home = c.name === 'home';
       document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.id !== 'scr-' + c.name));
+      document.body.setAttribute('data-screen', c.name); // để CSS máy tính chỉnh bề rộng theo từng màn hình
       $('backBtn').classList.toggle('hidden', home);
       $('brand').classList.toggle('hidden', !home);
       $('who').classList.toggle('hidden', !home);
@@ -460,6 +461,7 @@
     const report = state.mode === 'report';
     $('exportBar').classList.toggle('hidden', !report);
     $('resHint').textContent = (d.type === 'THU' ? 'Chi tiết THU' : 'Chi tiết CHI') + ' · ' + d.count + ' giao dịch' + (!report && isAdmin() ? ' · Chạm vào dòng để sửa/hủy' : '');
+    $('gridBtn').classList.toggle('hidden', !(d.grouped && d.period === 'THANG'));
     const g = $('grid'); clear(g);
     // Tháng/năm + tất cả khách: tổng tiền từng khách; chạm vào khách để xem chi tiết tháng/năm của khách đó.
     if (d.grouped) {
@@ -505,6 +507,64 @@
     const t = b.dataset.rtype; if (t === state.last.data.type) return;
     await runQuery(Object.assign({}, state.last.params, { type: t }));
   });
+
+  /* ---------- Chi tiết theo ngày: bảng lịch tháng (khách × ngày 1–30) ---------- */
+  const GD = { params: null, data: null };
+  const kfmt = v => (v % 1000 === 0 ? String(v / 1000) : (v / 1000).toFixed(1).replace('.', ',')).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  $('gridBtn').addEventListener('click', () => {
+    if (!state.last) return;
+    const p = state.last.params;
+    nav.go('grid', { params: { type: p.type, period: 'THANG', year: p.year, month: p.month, leap: p.leap } });
+  });
+  async function loadGrid() {
+    setMsg('gdMsg', '');
+    const r = await guard(() => api('monthGrid', GD.params), 'gdMsg'); if (!r) return;
+    GD.data = r; renderGrid();
+  }
+  function renderGrid() {
+    const d = GD.data; if (!d) return;
+    const lab = d.type === 'CHI' ? 'chi' : 'thu';
+    $('gdTitle').textContent = d.label;
+    $('gdSub').textContent = 'Tổng ' + lab + ': ' + money(d.total) + ' · ' + d.rows.length + ' khách · ' + d.emptyDays.length + ' ngày không có ' + lab;
+    setSeg($('gdTypeSwitch'), 'gtype', d.type);
+    const t = $('gdTable'); clear(t);
+    const empty = {}; d.emptyDays.forEach(x => { empty[x] = true; });
+    const hr = el('tr', null, [el('th', { class: 'stt', text: 'STT' }), el('th', { class: 'nm', text: 'Họ tên' })]);
+    for (let i = 1; i <= d.n; i++) hr.appendChild(el('th', { class: empty[i] ? 'nod' : '', text: String(i) }));
+    hr.appendChild(el('th', { class: 'tt', text: 'TỔNG ' + lab.toUpperCase() }));
+    t.appendChild(el('thead', null, [hr]));
+    const tb = el('tbody');
+    if (!d.rows.length) tb.appendChild(el('tr', null, [el('td', { colspan: String(d.n + 3), class: 'gd-empty', text: 'Không có giao dịch nào trong tháng này.' })]));
+    d.rows.forEach((r, i) => {
+      const tr = el('tr', null, [el('td', { class: 'stt', text: String(i + 1) }), el('td', { class: 'nm', text: r.customer })]);
+      r.days.forEach(v => tr.appendChild(el('td', { class: 'd' + (v ? ' has' : ''), text: v ? kfmt(v) : '' })));
+      tr.appendChild(el('td', { class: 'tt', text: money(r.total).replace(' ₫', '') }));
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb);
+    if (d.rows.length) {
+      const fr = el('tr', { class: 'foot' }, [el('td', { class: 'stt', text: '' }), el('td', { class: 'nm', text: 'TỔNG NGÀY' })]);
+      d.colTotals.forEach(v => fr.appendChild(el('td', { class: 'd' + (v ? '' : ' no'), text: v ? kfmt(v) : '—' })));
+      fr.appendChild(el('td', { class: 'tt', text: money(d.total).replace(' ₫', '') }));
+      t.appendChild(el('tfoot', null, [fr]));
+    }
+    $('gdTypeSwitch').classList.toggle('expense-on', d.type === 'CHI');
+  }
+  $('gdTypeSwitch').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || !GD.params || b.dataset.gtype === GD.params.type) return;
+    GD.params = Object.assign({}, GD.params, { type: b.dataset.gtype }); loadGrid();
+  });
+  async function doExportGrid(format) {
+    if (!GD.params) return;
+    const r = await guard(() => api('exportMonthGrid', Object.assign({}, GD.params, { format: format }), { timeout: CFG.EXPORT_TIMEOUT_MS }), 'gdMsg');
+    if (!r) return;
+    state.file = { name: r.name, blob: b64ToBlob(r.base64, r.mime), mime: r.mime };
+    $('saveName').textContent = r.name;
+    $('saveHint').textContent = 'Chạm "Lưu về máy" để chọn nơi lưu (trên iPhone: chọn "Lưu vào Tệp").';
+    openDialog($('saveDialog'));
+  }
+  $('gdPdf').addEventListener('click', () => doExportGrid('PDF'));
+  $('gdXlsx').addEventListener('click', () => doExportGrid('XLSX'));
 
   /* ---------- Sửa / hủy giao dịch (chỉ quản trị, mở từ kết quả tìm kiếm) ---------- */
   function openEdit(t, type) {
@@ -1049,6 +1109,7 @@
   Outbox.onAuth = () => { /* hết phiên: khoản được giữ lại, tự gửi sau khi đăng nhập lại */ };
   Outbox.store(Outbox.list()); Outbox.kick();
   const ENTER = {
+    grid: ctx => { GD.params = ctx.params; GD.data = null; clear($('gdTable')); loadGrid(); },
     home: () => { loadHome(); },
     add: enterAdd,
     filter: enterFilter,

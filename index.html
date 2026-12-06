@@ -162,10 +162,31 @@
           <button type="button" data-rtype="CHI">Chi tiết CHI</button>
         </div>
         <p class="muted small" id="resHint"></p>
+        <button type="button" class="detailbtn hidden" id="gridBtn">📅 Xem chi tiết theo ngày</button>
         <div class="grid-wrap"><table class="grid" id="grid"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
         <div class="row2 hidden" id="exportBar">
           <button class="btn primary" id="exportPdf" type="button">Xuất PDF</button>
           <button class="btn outline" id="exportXlsx" type="button">Xuất Excel</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== CHI TIẾT THEO NGÀY (bảng lịch tháng) ===== -->
+    <section id="scr-grid" class="screen hidden">
+      <div class="card">
+        <h2 id="gdTitle"></h2>
+        <p class="muted" id="gdSub"></p>
+        <div class="seg wide" id="gdTypeSwitch">
+          <button type="button" class="active" data-gtype="THU">Thu theo ngày</button>
+          <button type="button" data-gtype="CHI">Chi theo ngày</button>
+        </div>
+        <div class="gd-legend"><span><i class="has"></i>Có phát sinh</span><span><i class="no"></i>Ngày không có</span><span>Ô ngày: nghìn đồng</span></div>
+        <p id="gdMsg" class="message" role="alert"></p>
+        <div class="gd-scroll"><table class="gd" id="gdTable"></table></div>
+        <p class="muted small" id="gdHint">↔ Vuốt ngang để xem hết các ngày · cột Họ tên và TỔNG luôn ghim</p>
+        <div class="row2">
+          <button class="btn primary" id="gdPdf" type="button">Xuất PDF</button>
+          <button class="btn outline" id="gdXlsx" type="button">Xuất Excel</button>
         </div>
       </div>
     </section>
