@@ -323,17 +323,32 @@
   function fillMethods(sel, keep) { fillSelect(sel, state.meta.methods, keep); }
   document.addEventListener('change', e => { if (e.target && e.target.id === 'purposeSel') { const o = isOther(e.target.value); $('purposeOtherWrap').classList.toggle('hidden', !o); if (o) $('purpose').focus(); } });
   // Cảnh báo khi khách hàng đã có giao dịch THU trong ngày đang chọn (chỉ ở Ghi thu).
+  function pendingTx(cid, date) {
+    return Outbox.list().filter(x => x.action === 'createTransaction' && x.params.customerId === cid && x.params.date === date && x.params.type === 'THU')
+      .map(x => ({ amount: Number(x.params.amount) || 0 }));
+  }
   let dupSeq = 0;
   function hideDup() { dupSeq++; $('dupWarn').classList.add('hidden'); }
   async function checkDup() {
     const c = pickAdd.value, date = $('txDate').value, my = ++dupSeq;
     if (state.addType !== 'THU' || !c || c === 'ALL' || !c.id || !date) { $('dupWarn').classList.add('hidden'); return; }
-    let r; try { r = await api('report', { type: 'THU', period: 'NGAY', date: date, customerId: c.id }); } catch (e) { return; }
+    // Các khoản vừa bấm Lưu nhưng còn đang gửi: hiện cảnh báo NGAY, không chờ máy chủ.
+    const pend = pendingTx(c.id, date).map(x => x.amount);
+    const show = (amts) => {
+      if (!amts.length) { $('dupWarn').classList.add('hidden'); return; }
+      const tot = amts.reduce((s, v) => s + v, 0);
+      $('dupWarnTitle').textContent = '⚠ Khách hàng đã có ' + amts.length + ' giao dịch trong ngày';
+      $('dupWarnAmt').textContent = 'Số tiền giao dịch: ' + (amts.length > 1 ? amts.map(v => money(v)).join(' + ') + ' = ' : '') + money(tot);
+      $('dupWarn').classList.remove('hidden');
+    };
+    if (pend.length) show(pend);
+    let r; try { r = await api('report', { type: 'THU', period: 'NGAY', date: date, customerId: c.id }, { nowait: true }); } catch (e) { return; }
     if (my !== dupSeq) return;
-    if (!r || !r.count) { $('dupWarn').classList.add('hidden'); return; }
-    $('dupWarnTitle').textContent = '⚠ Khách hàng đã có ' + r.count + ' giao dịch trong ngày';
-    $('dupWarnAmt').textContent = 'Số tiền giao dịch: ' + (r.count > 1 ? r.rows.map(x => money(x.amount)).join(' + ') + ' = ' : '') + money(r.total);
-    $('dupWarn').classList.remove('hidden');
+    const srv = (r && r.rows ? r.rows : []).map(x => Number(x.amount) || 0);
+    // gộp: khoản đang gửi chưa có trên máy chủ thì cộng thêm (khoản đã lên máy chủ thì không đếm hai lần)
+    const left = srv.slice(), extra = [];
+    pend.forEach(v => { const k = left.indexOf(v); if (k >= 0) left.splice(k, 1); else extra.push(v); });
+    show(srv.concat(extra));
   }
   $('txDate').addEventListener('change', checkDup);
   $('pickAdd').addEventListener('input', hideDup);
@@ -375,13 +390,16 @@
     if (!amount) { setMsg('txMsg', 'Vui lòng nhập số tiền hợp lệ.', true); return; }
     const type = state.addType, sel = $('purposeSel').value || PURPOSES[state.addType][0], other = $('purpose').value.trim();
     if (isOther(sel) && !other) { setMsg('txMsg', 'Vui lòng tự điền nội dung cho mục "' + sel + '".', true); $('purpose').focus(); return; }
+    // Chống bấm lưu lặp: khoản y hệt vừa bấm và còn đang gửi lên máy chủ.
+    const same = Outbox.list().some(x => x.action === 'createTransaction' && x.params.customerId === cust.id && x.params.date === $('txDate').value && x.params.type === type && Number(x.params.amount) === amount);
+    if (same && !confirm('Khoản này (cùng khách, ngày, số tiền) vừa được lưu và ĐANG gửi lên hệ thống, không cần bấm lại.\n\nBạn vẫn muốn lưu thêm một khoản nữa?')) { return; }
     // Lưu một chạm: báo đã lưu và quay lại ngay, gửi lên máy chủ ở nền (xem Outbox trong api.js).
     Outbox.add('createTransaction', {
       type: type, date: $('txDate').value, customerId: cust.id, purpose: isOther(sel) ? other : sel, group: sel,
       amount: amount, method: $('method').value, note: $('note').value.trim()
     });
     bumpHome(type, $('txDate').value, amount, $('method').value);
-    toast(type === 'CHI' ? 'Đã lưu khoản chi' : 'Đã lưu khoản thu'); nav.back();
+    toast((type === 'CHI' ? 'Đã nhận khoản chi' : 'Đã nhận khoản thu') + ' – đang gửi lên hệ thống…'); nav.back();
   });
   function openCustomerDialog(c) {
     $('customerForm').reset(); setMsg('customerMsg', '');
@@ -1106,6 +1124,7 @@
   $('frXlsx').addEventListener('click', () => doExportFam('XLSX'));
 
   Outbox.onFail = (e, job) => toast('Không lưu được một khoản: ' + e.message + ' (' + (job.params.amount ? money(job.params.amount) : '') + ')', true);
+  Outbox.onDone = (job) => { if (!Outbox.list().length) toast('✓ Đã lưu xong lên hệ thống'); };
   Outbox.onAuth = () => { /* hết phiên: khoản được giữ lại, tự gửi sau khi đăng nhập lại */ };
   Outbox.store(Outbox.list()); Outbox.kick();
   const ENTER = {

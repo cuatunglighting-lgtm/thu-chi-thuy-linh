@@ -36,7 +36,7 @@ const Session = {
 
 async function api(action, params, opts) {
   // Đọc dữ liệu luôn đợi các khoản đang lưu nền xong để không thấy số liệu cũ.
-  if (!Outbox.WRITES.has(action) && Outbox.running) { try { await Outbox.running; } catch (e) { /* bỏ qua */ } }
+  if (!Outbox.WRITES.has(action) && Outbox.running && !(opts && opts.nowait)) { try { await Outbox.running; } catch (e) { /* bỏ qua */ } }
   const cfg = window.APP_CONFIG;
   if (!cfg.API_URL) throw apiError('Chưa cấu hình API_URL trong assets/js/config.js.', 'CONFIG');
   const ctrl = new AbortController();
