@@ -34,7 +34,18 @@ const Session = {
   }
 };
 
+// Máy chủ Apps Script đôi khi "ngủ" nên lần gọi đầu hay lỗi mạng/quá hạn: tự thử lại một lần cho các thao tác đọc và đăng nhập (ghi đã có Outbox + chống trùng).
 async function api(action, params, opts) {
+  try { return await apiOnce(action, params, opts); } catch (e) {
+    if (e && e.code === 'NETWORK' && !Outbox.WRITES.has(action) && !(opts && opts.noRetry)) {
+      await new Promise(r => setTimeout(r, 700));
+      return apiOnce(action, params, opts);
+    }
+    throw e;
+  }
+}
+
+async function apiOnce(action, params, opts) {
   // Đọc dữ liệu luôn đợi các khoản đang lưu nền xong để không thấy số liệu cũ.
   if (!Outbox.WRITES.has(action) && Outbox.running && !(opts && opts.nowait)) { try { await Outbox.running; } catch (e) { /* bỏ qua */ } }
   const cfg = window.APP_CONFIG;

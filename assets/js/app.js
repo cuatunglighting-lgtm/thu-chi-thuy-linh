@@ -477,7 +477,7 @@
     $('rBal').textContent = money(d.balance);
     setSeg($('resTypeSwitch'), 'rtype', d.type);
     const report = state.mode === 'report';
-    $('exportBar').classList.toggle('hidden', !report);
+    $('exportBar').classList.remove('hidden'); // xuất file có ở cả Tìm kiếm và Báo cáo
     $('resHint').textContent = (d.type === 'THU' ? 'Chi tiết THU' : 'Chi tiết CHI') + ' · ' + d.count + ' giao dịch' + (!report && isAdmin() ? ' · Chạm vào dòng để sửa/hủy' : '');
     $('gridBtn').classList.toggle('hidden', !(d.grouped && d.period === 'THANG'));
     const g = $('grid'); clear(g);
@@ -627,6 +627,16 @@
   }
   $('exportPdf').addEventListener('click', () => doExport('PDF'));
   $('exportXlsx').addEventListener('click', () => doExport('XLSX'));
+  async function doExportCust(format) {
+    const r = await guard(() => api('exportCustomers', { format: format }, { timeout: CFG.EXPORT_TIMEOUT_MS }), 'custMsg');
+    if (!r) return;
+    state.file = { name: r.name, blob: b64ToBlob(r.base64, r.mime), mime: r.mime };
+    $('saveName').textContent = r.name;
+    $('saveHint').textContent = 'Chạm "Lưu về máy" để chọn nơi lưu (trên iPhone: chọn "Lưu vào Tệp").';
+    openDialog($('saveDialog'));
+  }
+  $('custPdf').addEventListener('click', () => doExportCust('PDF'));
+  $('custXlsx').addEventListener('click', () => doExportCust('XLSX'));
   async function saveFile() {
     const f = state.file; if (!f) return;
     const ext = f.name.split('.').pop();
@@ -703,7 +713,30 @@
   });
 
   /* ---------- Tài khoản (quản trị) ---------- */
+  // ----- Sao lưu dữ liệu (admin) -----
+  async function loadBackup() {
+    if (!isAdmin()) { $('backupBox').classList.add('hidden'); return; }
+    $('backupBox').classList.remove('hidden');
+    const r = await guard(() => api('backupInfo'), 'bkMsg'); if (!r) return;
+    $('bkAuto').checked = !!r.auto;
+    $('bkInfo').textContent = 'Lưu trong thư mục Drive "SAO LƯU THU CHI" · giữ ' + r.keep + ' bản gần nhất · tên file theo tháng.' + (r.auto ? '' : ' Tự động đang TẮT.');
+    const box = $('bkList'); clear(box);
+    if (!r.files.length) box.appendChild(el('p', { class: 'muted small', text: 'Chưa có bản sao lưu nào.' }));
+    r.files.forEach(f => box.appendChild(el('a', { class: 'bk-item', href: f.url, target: '_blank', rel: 'noopener' }, [el('b', { text: f.name.replace(/^THUY_LINH_SAO_LUU_(\d{4})-(\d{2})$/, 'Tháng $2/$1') }), el('small', { text: 'Cập nhật ' + f.updated + ' · Mở trên Drive' })])));
+  }
+  $('bkRun').addEventListener('click', async () => {
+    setMsg('bkMsg', '');
+    const r = await guard(() => api('backupRun', {}, { timeout: 120000 }), 'bkMsg'); if (!r) return;
+    toast('Đã sao lưu dữ liệu: ' + r.name); loadBackup();
+  });
+  $('bkAuto').addEventListener('change', async () => {
+    const want = $('bkAuto').checked;
+    const r = await guard(() => api('backupAuto', { enable: want }), 'bkMsg');
+    if (!r) { $('bkAuto').checked = !want; return; }
+    toast(r.auto ? 'Đã bật tự động sao lưu hằng tháng' : 'Đã tắt tự động sao lưu'); loadBackup();
+  });
   async function loadUsers() {
+    loadBackup();
     const r = await guard(() => api('adminListUsers')); if (!r) return;
     const box = $('userList'); clear(box);
     r.rows.forEach(u => {

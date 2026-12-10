@@ -162,12 +162,12 @@
           <button type="button" data-rtype="CHI">Chi tiết CHI</button>
         </div>
         <p class="muted small" id="resHint"></p>
+        <div class="row2 hidden" id="exportBar">
+          <button class="btn primary" id="exportPdf" type="button">⬇ Xuất PDF</button>
+          <button class="btn outline" id="exportXlsx" type="button">⬇ Xuất Excel</button>
+        </div>
         <button type="button" class="detailbtn hidden" id="gridBtn">📅 Xem chi tiết theo ngày</button>
         <div class="grid-wrap"><table class="grid" id="grid"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
-        <div class="row2 hidden" id="exportBar">
-          <button class="btn primary" id="exportPdf" type="button">Xuất PDF</button>
-          <button class="btn outline" id="exportXlsx" type="button">Xuất Excel</button>
-        </div>
       </div>
     </section>
 
@@ -385,7 +385,12 @@
     <section id="scr-customers" class="screen hidden">
       <div class="card">
         <div class="section-head"><h2>Danh sách khách hàng</h2><button class="btn primary small" id="addCustomer" type="button">＋ Thêm</button></div>
+        <div class="row2" id="custExportBar">
+          <button class="btn primary small" id="custPdf" type="button">⬇ Xuất PDF</button>
+          <button class="btn outline small" id="custXlsx" type="button">⬇ Xuất Excel</button>
+        </div>
         <input id="customerFilter" type="search" placeholder="Tìm khách hàng" class="filter">
+        <p id="custMsg" class="message" role="alert"></p>
         <div id="customerList" class="list"></div>
         <button class="btn outline full hidden" id="moreCustomers" type="button">Xem thêm</button>
       </div>
@@ -396,6 +401,14 @@
       <div class="card">
         <div class="section-head"><h2>Tài khoản</h2><button class="btn primary small" id="addUser" type="button">＋ Thêm</button></div>
         <div id="userList" class="list"></div>
+        <div class="backup-box" id="backupBox">
+          <h3>💾 Sao lưu dữ liệu</h3>
+          <p class="muted small" id="bkInfo">Đang tải…</p>
+          <label class="check-row"><input type="checkbox" id="bkAuto"> Tự động sao lưu vào ngày 1 hằng tháng</label>
+          <button class="btn primary full" id="bkRun" type="button">Sao lưu ngay</button>
+          <p id="bkMsg" class="message" role="alert"></p>
+          <div id="bkList" class="list"></div>
+        </div>
       </div>
     </section>
   </main>
