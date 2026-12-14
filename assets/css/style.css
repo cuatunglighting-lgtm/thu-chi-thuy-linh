@@ -313,3 +313,6 @@ table.gd{border-collapse:separate;border-spacing:0;font-size:12px;white-space:no
 .item.tap{width:100%;text-align:left;font:inherit;cursor:pointer;border:0}
 .item.tap:active{filter:brightness(.95)}
 .tx-chip{margin-top:6px;padding:8px 12px;border:1px solid #9fcba9;border-radius:10px;background:#e9f6ec;color:#1d5a2c;font:inherit;font-weight:700;text-align:left;cursor:pointer}
+
+.gd td.d.edit{cursor:pointer}
+.gd td.d.edit:hover{outline:2px solid #2d7a46;outline-offset:-2px}

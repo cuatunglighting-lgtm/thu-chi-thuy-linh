@@ -219,6 +219,7 @@
           <button class="btn outline" data-go="lfilter" data-mode="search" type="button">Tìm kiếm</button>
           <button class="btn outline" data-go="lfilter" data-mode="report" type="button">Báo cáo</button>
         </div>
+        <button class="btn primary full" data-go="lover" type="button" style="margin-top:10px">BÁO CÁO TỔNG QUAN</button>
       </div>
       <div class="card">
         <div class="section-head"><h2>Danh sách khách vay</h2><button class="btn primary small" id="addBorrower" type="button">＋ Thêm</button></div>
@@ -298,6 +299,34 @@
           <button class="btn primary" id="lrPdf" type="button">Xuất PDF</button>
           <button class="btn outline" id="lrXlsx" type="button">Xuất Excel</button>
         </div>
+      </div>
+    </section>
+
+    <!-- ===== BÁO CÁO TỔNG QUAN KHÁCH VAY ===== -->
+    <section id="scr-lover" class="screen hidden">
+      <div class="card">
+        <label><span>Khách vay</span><select id="loSel"></select></label>
+        <p class="muted small" id="loHint"></p>
+        <p id="loMsg" class="message" role="alert"></p>
+        <div class="row2" id="loExport">
+          <button class="btn primary" id="loPdf" type="button">⬇ Xuất PDF</button>
+          <button class="btn outline" id="loXlsx" type="button">⬇ Xuất Excel</button>
+        </div>
+        <div class="grid-wrap"><table class="grid fam" id="loTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+      </div>
+    </section>
+
+    <section id="scr-ldetail" class="screen hidden">
+      <div class="card">
+        <h2 id="ldTitle"></h2>
+        <div class="mini-stats">
+          <div class="income"><span>Số tiền vay</span><strong id="ldVay">0 ₫</strong></div>
+          <div class="expense"><span>Đã trả</span><strong id="ldTra">0 ₫</strong></div>
+          <div class="balance"><span>Còn lại</span><strong id="ldRemain">0 ₫</strong></div>
+        </div>
+        <p class="muted small" id="ldHint"></p>
+        <p id="ldMsg" class="message" role="alert"></p>
+        <div class="grid-wrap"><table class="grid" id="ldTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
       </div>
     </section>
 
@@ -451,6 +480,10 @@
     <h2>Giao dịch vay</h2>
     <p id="loanTxInfo" class="muted"></p>
     <input type="hidden" id="loanTxId">
+    <div class="field"><span class="lbl">Ngày (âm lịch)</span><input type="hidden" id="ltxDate"></div>
+    <label><span>Số tiền (VND)</span><input id="ltxAmount" type="text" inputmode="numeric"></label>
+    <label><span>Ghi chú</span><input id="ltxNote" maxlength="500"></label>
+    <button type="button" class="btn primary full" id="saveLoanTxBtn">Lưu thay đổi</button>
     <button type="button" class="btn danger full" id="cancelLoanBtn">Hủy giao dịch này</button>
     <button type="button" class="btn ghost full" data-close>Đóng</button>
     <p id="loanTxMsg" class="message" role="alert"></p>
@@ -462,6 +495,10 @@
     <h2>Giao dịch chi tiêu gia đình</h2>
     <p id="famTxInfo" class="muted"></p>
     <input type="hidden" id="famTxId">
+    <div class="field"><span class="lbl">Ngày (âm lịch)</span><input type="hidden" id="ftxDate"></div>
+    <label><span>Nội dung</span><input id="ftxContent" maxlength="300"></label>
+    <label><span>Số tiền (VND)</span><input id="ftxAmount" type="text" inputmode="numeric"></label>
+    <button type="button" class="btn primary full" id="saveFamTxBtn">Lưu thay đổi</button>
     <button type="button" class="btn danger full" id="cancelFamBtn">Hủy giao dịch này</button>
     <button type="button" class="btn ghost full" data-close>Đóng</button>
     <p id="famTxMsg" class="message" role="alert"></p>

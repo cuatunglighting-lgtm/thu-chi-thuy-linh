@@ -55,7 +55,7 @@
   }));
 
   /* ---------- Điều hướng: mỗi chức năng một màn hình, có nút Quay lại ---------- */
-  const TITLES = { home: '', grid: 'Chi tiết theo ngày', add: 'Ghi giao dịch', filter: 'Tìm kiếm', result: 'Kết quả', collect: 'Đã thu / Chưa thu', loans: 'Khách vay', family: 'Chi tiêu gia đình', famadd: 'Ghi chép', ffilter: 'Thống kê', fresult: 'Kết quả', loanadd: 'Khoản vay', lfilter: 'Khoản vay', lresult: 'Kết quả', customers: 'Khách hàng', users: 'Tài khoản' };
+  const TITLES = { home: '', grid: 'Chi tiết theo ngày', add: 'Ghi giao dịch', filter: 'Tìm kiếm', result: 'Kết quả', collect: 'Đã thu / Chưa thu', loans: 'Khách vay', lover: 'Báo cáo tổng quan', ldetail: 'Chi tiết khoản vay', family: 'Chi tiêu gia đình', famadd: 'Ghi chép', ffilter: 'Thống kê', fresult: 'Kết quả', loanadd: 'Khoản vay', lfilter: 'Khoản vay', lresult: 'Kết quả', customers: 'Khách hàng', users: 'Tài khoản' };
   const nav = {
     stack: [],
     reset() { this.stack = [{ name: 'home', ctx: {} }]; try { history.replaceState({ d: 1 }, ''); } catch (e) { /* bỏ qua */ } this.show(); },
@@ -498,7 +498,7 @@
     setSeg($('resTypeSwitch'), 'rtype', d.type);
     const report = state.mode === 'report';
     $('exportBar').classList.remove('hidden'); // xuất file có ở cả Tìm kiếm và Báo cáo
-    $('resHint').textContent = (d.type === 'THU' ? 'Chi tiết THU' : 'Chi tiết CHI') + ' · ' + d.count + ' giao dịch' + (!report && isAdmin() ? ' · Chạm vào dòng để sửa/hủy' : '');
+    $('resHint').textContent = (d.type === 'THU' ? 'Chi tiết THU' : 'Chi tiết CHI') + ' · ' + d.count + ' giao dịch' + (isAdmin() ? ' · Chạm vào dòng để sửa/hủy' : '');
     $('gridBtn').classList.toggle('hidden', !(d.grouped && d.period === 'THANG'));
     const g = $('grid'); clear(g);
     // Tháng/năm + tất cả khách: tổng tiền từng khách; chạm vào khách để xem chi tiết tháng/năm của khách đó.
@@ -528,7 +528,7 @@
     d.rows.forEach((t, i) => {
       const val = { 'STT': String(i + 1), 'Ngày (âm lịch)': t.lunar || vnDate(t.date), 'Giờ': t.time || '', 'Khách hàng': t.customer, 'Số tiền': money(t.amount), 'Hình thức': t.method || '', 'Mục đích': t.purpose, 'SĐT': t.phone, 'Ghi chú': t.note };
       const tr = el('tr', null, cols.map(c => el('td', { class: c.k, text: val[c.h] })));
-      if (!report && isAdmin()) { tr.className = 'clickable'; tr.addEventListener('click', () => openEdit(t, d.type)); }
+      if (isAdmin()) { tr.className = 'clickable'; tr.addEventListener('click', () => openEdit(t, d.type)); }
       tb.appendChild(tr);
     });
     g.appendChild(tb);
@@ -559,6 +559,12 @@
     const r = await guard(() => api('monthGrid', GD.params), 'gdMsg'); if (!r) return;
     GD.data = r; renderGrid();
   }
+  async function openGridCell(r, di) {
+    const d = GD.data; if (!d) return;
+    const params = { period: 'NGAY', date: d.solar[di], customerId: r.customerId, type: d.type };
+    const prevMode = state.mode; state.mode = 'search';
+    if (await runQuery(params, 'gdMsg')) nav.go('result', { mode: 'search' }); else state.mode = prevMode;
+  }
   function renderGrid() {
     const d = GD.data; if (!d) return;
     const lab = d.type === 'CHI' ? 'chi' : 'thu';
@@ -575,7 +581,12 @@
     if (!d.rows.length) tb.appendChild(el('tr', null, [el('td', { colspan: String(d.n + 3), class: 'gd-empty', text: 'Không có giao dịch nào trong tháng này.' })]));
     d.rows.forEach((r, i) => {
       const tr = el('tr', null, [el('td', { class: 'stt', text: String(i + 1) }), el('td', { class: 'nm', text: r.customer })]);
-      r.days.forEach(v => tr.appendChild(el('td', { class: 'd' + (v ? ' has' : ''), text: v ? kfmt(v) : '' })));
+      r.days.forEach((v, di) => {
+        const td = el('td', { class: 'd' + (v ? ' has' : ''), text: v ? kfmt(v) : '' });
+        // Admin: chạm ô có tiền → mở đúng giao dịch của khách trong ngày đó để sửa/hủy
+        if (v && isAdmin()) { td.classList.add('edit'); td.addEventListener('click', () => openGridCell(r, di)); }
+        tr.appendChild(td);
+      });
       tr.appendChild(el('td', { class: 'tt', text: money(r.total).replace(' ₫', '') }));
       tb.appendChild(tr);
     });
@@ -1074,8 +1085,8 @@
     $('lrDebt').textContent = money(d.debtEnd);
     lSetType($('lResType'), d.kind);
     $('lrExport').classList.toggle('hidden', LN.mode !== 'report');
-    const canCancel = LN.mode === 'search' && isAdmin();
-    $('lResHint').textContent = (d.kind === 'VAY' ? 'Chi tiết cho vay' : 'Chi tiết trả nợ') + ' · ' + d.count + ' giao dịch' + (canCancel ? ' · Chạm vào dòng để hủy' : '');
+    const canCancel = isAdmin();
+    $('lResHint').textContent = (d.kind === 'VAY' ? 'Chi tiết cho vay' : 'Chi tiết trả nợ') + ' · ' + d.count + ' giao dịch' + (canCancel ? ' · Chạm vào dòng để sửa/hủy' : '');
     const g = $('lgrid'); clear(g);
     const th = el('tr'); ['STT', 'Ngày (âm lịch)', 'Khách vay', 'SĐT', 'Loại', 'Số tiền', 'Ghi chú', 'Giờ'].forEach(h => th.appendChild(el('th', { text: h })));
     g.appendChild(el('thead', null, [th]));
@@ -1087,7 +1098,7 @@
         el('td', { class: 'wrap', text: t.customer }), el('td', { class: 'c', text: t.phone }),
         el('td', { class: 'c', text: t.kind === 'TRA' ? 'Trả nợ' : 'Cho vay' }), el('td', { class: 'r amt', text: money(t.amount) }), el('td', { class: 'wrap', text: t.note }), el('td', { class: 'c', text: t.time || '' })
       ]);
-      if (canCancel) { tr.className = 'clickable'; tr.addEventListener('click', () => { $('loanTxId').value = t.id; $('loanTxInfo').textContent = (t.kind === 'TRA' ? 'Trả nợ ' : 'Cho vay ') + money(t.amount) + ' – ' + t.customer + ' (' + (t.lunar || vnDate(t.date)) + ')'; setMsg('loanTxMsg', ''); openDialog($('loanTxDialog')); }); }
+      if (canCancel) { tr.className = 'clickable'; tr.addEventListener('click', () => openLoanTx(t)); }
       tb.appendChild(tr);
     });
     g.appendChild(tb);
@@ -1109,12 +1120,89 @@
   }
   $('lrPdf').addEventListener('click', () => doExportLoan('PDF'));
   $('lrXlsx').addEventListener('click', () => doExportLoan('XLSX'));
+  const grp = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  bindAmount($('ltxAmount')); bindAmount($('ftxAmount'));
+  lunarPicker($('ltxDate')); lunarPicker($('ftxDate'));
+  function openLoanTx(t) {
+    $('loanTxId').value = t.id; $('ltxDate').value = t.date; $('ltxAmount').value = grp(t.amount); $('ltxNote').value = t.note || '';
+    $('loanTxInfo').textContent = (t.kind === 'TRA' ? 'Trả nợ' : 'Cho vay') + ' – ' + t.customer;
+    setMsg('loanTxMsg', ''); openDialog($('loanTxDialog'));
+  }
+  async function afterLoanChange() {
+    LN.borrowers = [];
+    if (nav.cur().name === 'ldetail') await loadLoanDetail(); else if (LN.last) await runLoanQuery(LN.last.params);
+  }
+  $('saveLoanTxBtn').addEventListener('click', async () => {
+    const amount = amountVal($('ltxAmount'));
+    if (!amount) { setMsg('loanTxMsg', 'Số tiền không hợp lệ.', true); return; }
+    const r = await guard(() => api('updateLoanTx', { id: $('loanTxId').value, date: $('ltxDate').value, amount: amount, note: $('ltxNote').value.trim() }), 'loanTxMsg');
+    if (r) { closeDialog($('loanTxDialog')); toast('Đã cập nhật'); await afterLoanChange(); }
+  });
   $('cancelLoanBtn').addEventListener('click', async () => {
     if (!confirm('Hủy giao dịch này? Giao dịch bị hủy sẽ không còn được tính vào dư nợ.')) return;
     const r = await guard(() => api('cancelLoanTx', { id: $('loanTxId').value }), 'loanTxMsg');
-    if (r) { closeDialog($('loanTxDialog')); toast('Đã hủy giao dịch'); LN.borrowers = []; await runLoanQuery(LN.last.params); }
+    if (r) { closeDialog($('loanTxDialog')); toast('Đã hủy giao dịch'); await afterLoanChange(); }
   });
   $('loanTxDialog').addEventListener('click', e => { if (e.target === $('loanTxDialog')) closeDialog($('loanTxDialog')); });
+
+  /* ---------- Khách vay: báo cáo tổng quan + chi tiết từng khách ---------- */
+  const LO = { sel: 'ALL', cid: '' };
+  async function enterLover() {
+    setMsg('loMsg', ''); clear($('loTable'));
+    if (!LN.borrowers.length) await loadBorrowers();
+    const sel = $('loSel'); clear(sel);
+    sel.appendChild(el('option', { value: 'ALL', text: 'Tất cả khách vay' }));
+    LN.borrowers.forEach(c => sel.appendChild(el('option', { value: c.id, text: c.name + (c.phone ? ' – ' + c.phone : '') })));
+    sel.value = LO.sel in { ALL: 1 } || LN.borrowers.some(c => c.id === LO.sel) ? LO.sel : 'ALL';
+    loadLover();
+  }
+  async function loadLover() {
+    LO.sel = $('loSel').value || 'ALL';
+    const r = await guard(() => api('loanOverview', { customerId: LO.sel }), 'loMsg'); if (!r) return;
+    const t = $('loTable'); clear(t);
+    t.appendChild(el('thead', null, [el('tr', null, ['STT', 'Tên khách hàng', 'Số tiền vay', 'Đã trả', 'Còn lại'].map(h => el('th', { text: h })))]));
+    const tb = el('tbody');
+    if (!r.rows.length) tb.appendChild(el('tr', { class: 'empty-row' }, [el('td', { colspan: '5', text: 'Chưa có khoản vay nào.' })]));
+    r.rows.forEach((x, i) => {
+      const tr = el('tr', { class: 'clickable' }, [el('td', { class: 'c', text: String(i + 1) }), el('td', { class: 'wrap', text: x.name }), el('td', { class: 'r', text: money(x.vay) }), el('td', { class: 'r', text: money(x.tra) }), el('td', { class: 'r amt', text: money(x.remain) })]);
+      tr.addEventListener('click', () => nav.go('ldetail', { customerId: x.customerId }));
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb);
+    t.appendChild(el('tfoot', null, [el('tr', null, [el('td', { colspan: '2', text: 'TỔNG (' + r.count + ' khách)' }), el('td', { class: 'r', text: money(r.totals.vay) }), el('td', { class: 'r', text: money(r.totals.tra) }), el('td', { class: 'r', text: money(r.totals.remain) })])]));
+    t.className = 'grid fam';
+    $('loHint').textContent = 'Chạm vào khách hàng để xem chi tiết vay và trả nợ.';
+  }
+  $('loSel').addEventListener('change', loadLover);
+  async function doExportLover(format) {
+    const r = await guard(() => api('exportLoanOverview', { customerId: $('loSel').value || 'ALL', format: format }, { timeout: CFG.EXPORT_TIMEOUT_MS }), 'loMsg');
+    if (!r) return;
+    state.file = { name: r.name, blob: b64ToBlob(r.base64, r.mime), mime: r.mime };
+    $('saveName').textContent = r.name;
+    $('saveHint').textContent = 'Chạm "Lưu về máy" để chọn nơi lưu (trên iPhone: chọn "Lưu vào Tệp").';
+    openDialog($('saveDialog'));
+  }
+  $('loPdf').addEventListener('click', () => doExportLover('PDF'));
+  $('loXlsx').addEventListener('click', () => doExportLover('XLSX'));
+  async function loadLoanDetail() {
+    const r = await guard(() => api('loanDetail', { customerId: LO.cid }), 'ldMsg'); if (!r) return;
+    $('ldTitle').textContent = r.customer.name + (r.customer.phone ? ' – ' + r.customer.phone : '');
+    $('ldVay').textContent = money(r.vay); $('ldTra').textContent = money(r.tra); $('ldRemain').textContent = money(r.remain);
+    $('ldHint').textContent = r.rows.length + ' giao dịch' + (isAdmin() ? ' · Chạm vào dòng để sửa/hủy' : '');
+    const t = $('ldTable'); clear(t);
+    t.appendChild(el('thead', null, [el('tr', null, ['STT', 'Ngày (âm lịch)', 'Loại', 'Số tiền', 'Ghi chú'].map(h => el('th', { text: h })))]));
+    const tb = el('tbody');
+    if (!r.rows.length) tb.appendChild(el('tr', { class: 'empty-row' }, [el('td', { colspan: '5', text: 'Chưa có giao dịch.' })]));
+    r.rows.forEach((x, i) => {
+      const tr = el('tr', { class: isAdmin() ? 'clickable' : '' }, [el('td', { class: 'c', text: String(i + 1) }), el('td', { class: 'c', text: x.lunar || vnDate(x.date), title: 'Dương lịch: ' + vnDate(x.date) }),
+        el('td', { class: 'c', text: x.kind === 'TRA' ? 'Trả nợ' : 'Cho vay' }), el('td', { class: 'r amt', text: money(x.amount) }), el('td', { class: 'wrap', text: x.note })]);
+      if (isAdmin()) tr.addEventListener('click', () => openLoanTx(x));
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb);
+    t.appendChild(el('tfoot', null, [el('tr', null, [el('td', { colspan: '3', text: 'CÒN LẠI' }), el('td', { class: 'r', text: money(r.remain) }), el('td', { text: '' })])]));
+    t.className = 'grid';
+  }
 
   /* ---------- Chi tiêu gia đình ---------- */
   const FM = { kind: 'CHI', mode: 'search', period: 'NGAY', type: 'CHI', last: null };
@@ -1190,8 +1278,8 @@
     $('frChi').textContent = money(d.chi.amount); $('frChiN').textContent = d.chi.count + ' GD';
     $('frBal').textContent = money(d.balance);
     fSetType($('frType'), d.kind);
-    const canCancel = !report && isAdmin();
-    $('frHint').textContent = (d.kind === 'CHI' ? 'Chi tiết chi tiêu' : 'Chi tiết quỹ tiền mặt') + ' · ' + d.count + ' giao dịch' + (canCancel ? ' · Chạm vào dòng để hủy' : '');
+    const canCancel = isAdmin();
+    $('frHint').textContent = (d.kind === 'CHI' ? 'Chi tiết chi tiêu' : 'Chi tiết quỹ tiền mặt') + ' · ' + d.count + ' giao dịch' + (canCancel ? ' · Chạm vào dòng để sửa/hủy' : '');
     $('frExport').classList.toggle('hidden', !report);
     const g = $('fgrid'); clear(g);
     const th = el('tr'); ['STT', 'Ngày tháng', 'Nội dung', 'Số tiền', 'Giờ'].forEach(h => th.appendChild(el('th', { text: h })));
@@ -1200,7 +1288,7 @@
     if (!d.rows.length) tb.appendChild(el('tr', { class: 'empty-row' }, [el('td', { colspan: '5', text: 'Không có giao dịch nào trong kỳ này.' })]));
     d.rows.forEach((t, i) => {
       const tr = el('tr', null, [el('td', { class: 'c', text: String(i + 1) }), el('td', { class: 'c', text: t.lunar || vnDate(t.date), title: 'Dương lịch: ' + vnDate(t.date) }), el('td', { class: 'wrap', text: t.content }), el('td', { class: 'r amt', text: money(t.amount) }), el('td', { class: 'c', text: t.time || '' })]);
-      if (canCancel) { tr.className = 'clickable'; tr.addEventListener('click', () => { $('famTxId').value = t.id; $('famTxInfo').textContent = (t.kind === 'QUY' ? 'Quỹ ' : 'Chi ') + money(t.amount) + ' – ' + t.content + ' (' + (t.lunar || vnDate(t.date)) + ')'; setMsg('famTxMsg', ''); openDialog($('famTxDialog')); }); }
+      if (canCancel) { tr.className = 'clickable'; tr.addEventListener('click', () => openFamTx(t)); }
       tb.appendChild(tr);
     });
     g.appendChild(tb);
@@ -1211,10 +1299,21 @@
     const b = e.target.closest('button'); if (!b || !FM.last || b.dataset.ftype === FM.last.data.kind) return;
     await runFamQuery(Object.assign({}, FM.last.params, { kind: b.dataset.ftype }));
   });
+  function openFamTx(t) {
+    $('famTxId').value = t.id; $('ftxDate').value = t.date; $('ftxContent').value = t.content || ''; $('ftxAmount').value = grp(t.amount);
+    $('famTxInfo').textContent = t.kind === 'QUY' ? 'Quỹ tiền mặt' : 'Chi tiêu gia đình';
+    setMsg('famTxMsg', ''); openDialog($('famTxDialog'));
+  }
+  $('saveFamTxBtn').addEventListener('click', async () => {
+    const amount = amountVal($('ftxAmount')), content = $('ftxContent').value.trim();
+    if (!amount || !content) { setMsg('famTxMsg', 'Vui lòng nhập nội dung và số tiền hợp lệ.', true); return; }
+    const r = await guard(() => api('updateFamily', { id: $('famTxId').value, date: $('ftxDate').value, content: content, amount: amount }), 'famTxMsg');
+    if (r) { closeDialog($('famTxDialog')); toast('Đã cập nhật'); await runFamQuery(FM.last.params); loadFamily(); }
+  });
   $('cancelFamBtn').addEventListener('click', async () => {
     if (!confirm('Hủy giao dịch này? Giao dịch bị hủy sẽ không còn được tính vào tổng.')) return;
     const r = await guard(() => api('cancelFamily', { id: $('famTxId').value }), 'famTxMsg');
-    if (r) { closeDialog($('famTxDialog')); toast('Đã hủy giao dịch'); await runFamQuery(FM.last.params); }
+    if (r) { closeDialog($('famTxDialog')); toast('Đã hủy giao dịch'); await runFamQuery(FM.last.params); loadFamily(); }
   });
   $('famTxDialog').addEventListener('click', e => { if (e.target === $('famTxDialog')) closeDialog($('famTxDialog')); });
   async function doExportFam(format) {
@@ -1246,6 +1345,8 @@
     loans: () => { LN.query = ''; $('borrowerFilter').value = ''; loadBorrowers(); },
     loanadd: enterLoanAdd,
     lfilter: enterLFilter,
+    lover: enterLover,
+    ldetail: ctx => { LO.cid = ctx.customerId; clear($('ldTable')); loadLoanDetail(); },
     customers: () => { state.custQuery = ''; $('customerFilter').value = ''; loadCustomers(false); },
     users: () => { loadUsers(); }
   };
