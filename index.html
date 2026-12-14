@@ -200,6 +200,7 @@
           <button type="button" data-cview="unpaid">Chưa thu (0)</button>
         </div>
         <p class="muted small" id="collectHint"></p>
+        <p id="collectMsg" class="message" role="alert"></p>
         <div id="collectList" class="list"></div>
       </div>
     </section>
@@ -509,6 +510,23 @@
     <button type="button" class="btn danger full" id="cancelTxBtn">Hủy giao dịch này</button>
     <button type="button" class="btn ghost full" data-close>Đóng</button>
     <p id="editMsg" class="message" role="alert"></p>
+  </form>
+</dialog>
+
+<dialog id="collectDialog">
+  <form id="collectForm" class="form">
+    <h2 id="cdTitle">Thu tiền</h2>
+    <p class="muted" id="cdSub"></p>
+    <label><span>Số tiền (VND)</span><input id="cdAmount" type="text" inputmode="numeric" required></label>
+    <div class="quick-amts" id="cdQuick">
+      <button type="button" data-amt="50000">50.000</button><button type="button" data-amt="100000">100.000</button><button type="button" data-amt="200000">200.000</button><button type="button" data-amt="500000">500.000</button>
+    </div>
+    <label><span>Mục đích</span><select id="cdPurpose"></select></label>
+    <label id="cdOtherWrap" class="hidden"><span>Nội dung</span><input id="cdOther" maxlength="200"></label>
+    <label><span>Phương thức</span><select id="cdMethod"></select></label>
+    <button class="btn primary full">Thu tiền</button>
+    <button type="button" class="btn ghost full" data-close>Đóng</button>
+    <p id="cdMsg" class="message" role="alert"></p>
   </form>
 </dialog>
 

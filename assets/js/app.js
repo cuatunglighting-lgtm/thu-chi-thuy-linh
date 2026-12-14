@@ -352,19 +352,39 @@
   }
   $('txDate').addEventListener('change', checkDup);
   $('pickAdd').addEventListener('input', hideDup);
-  // Chọn nhanh số tiền (Ghi thu và Ghi chi): hiện một hàng 50k/100k/200k/500k ngay dưới ô số tiền.
-  (function () {
-    const box = $('quickAmts'), inp = $('amount');
+  // Gợi ý số tiền theo số đang gõ: gõ 1 → 10.000 · 100.000 · 1.000.000; gõ 25 → 25.000 · 250.000 · 2.500.000. Ô trống: 50k/100k/200k/500k.
+  function quickSuggest(inp, box, hideWhenBlur) {
     const fmt = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    const show = () => box.classList.remove('hidden'); // áp dụng cho cả Ghi thu và Ghi chi
-    inp.addEventListener('focus', show);
-    inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) box.classList.add('hidden'); }, 200));
+    const sugg = () => {
+      const d = digits(inp.value).replace(/^0+/, '');
+      if (!d) return [50000, 100000, 200000, 500000];
+      if (d.length > 5) return []; // đã gõ đủ số lớn, không gợi ý nữa
+      const n = Number(d), k = n < 10 ? 4 : 3;
+      return [n * Math.pow(10, k), n * Math.pow(10, k + 1), n * Math.pow(10, k + 2)];
+    };
+    let picked = false, focused = !hideWhenBlur;
+    const render = () => {
+      const list = picked ? [] : sugg();
+      clear(box);
+      list.forEach(v => box.appendChild(el('button', { type: 'button', 'data-amt': String(v), text: fmt(v) })));
+      box.classList.toggle('hidden', !list.length || !focused);
+    };
+    inp.addEventListener('input', () => { render(); });
+    if (hideWhenBlur) {
+      inp.addEventListener('focus', () => { focused = true; render(); });
+      inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) { focused = false; render(); } }, 200));
+    }
     box.addEventListener('pointerdown', e => e.preventDefault()); // giữ bàn phím, không mất focus
     box.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
+      picked = true; // đã chọn xong thì ẩn gợi ý cho tới khi gõ lại
       inp.value = fmt(b.dataset.amt); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.focus();
+      picked = false; box.classList.add('hidden');
     });
-  })();
+    inp.quickRender = render; // cho phép đặt lại khi mở màn hình/hộp thoại
+    render();
+  }
+  quickSuggest($('amount'), $('quickAmts'), true);
   function enterAdd(ctx) {
     state.addType = ctx.type === 'CHI' ? 'CHI' : 'THU';
     const chi = state.addType === 'CHI';
@@ -377,7 +397,7 @@
     $('purposeOtherWrap').classList.add('hidden'); $('amountWords').textContent = '';
     fillMethods($('method'));
     $('txDate').value = todayStr();
-    ['purpose', 'amount', 'note'].forEach(i => { $(i).value = ''; });
+    ['purpose', 'amount', 'note'].forEach(i => { $(i).value = ''; }); $('amount').quickRender();
     $('purposeSel').value = PURPOSES[state.addType][0];
     pickAdd.reset(); setMsg('txMsg', ''); hideDup();
     ensureCustomers();
@@ -602,12 +622,12 @@
       id: $('editId').value, type: $('editType').value, date: $('editDate').value, purpose: $('editPurpose').value.trim(),
       group: $('editGroup').value, amount: amount, method: $('editMethod').value, note: $('editNote').value.trim()
     }), 'editMsg');
-    if (r) { closeDialog($('editDialog')); toast('Đã cập nhật'); await runQuery(state.last.params); }
+    if (r) { closeDialog($('editDialog')); toast('Đã cập nhật'); if (nav.cur().name === 'collect') await loadCollect(); else await runQuery(state.last.params); }
   });
   $('cancelTxBtn').addEventListener('click', async () => {
     if (!confirm('Hủy giao dịch này? Giao dịch bị hủy sẽ không còn được tính vào tổng.')) return;
     const r = await guard(() => api('cancelTransaction', { id: $('editId').value, type: $('editType').value }), 'editMsg');
-    if (r) { closeDialog($('editDialog')); toast('Đã hủy giao dịch'); await runQuery(state.last.params); }
+    if (r) { closeDialog($('editDialog')); toast('Đã hủy giao dịch'); if (nav.cur().name === 'collect') await loadCollect(); else await runQuery(state.last.params); }
   });
 
   /* ---------- Xuất PDF / Excel và hỏi nơi lưu ---------- */
@@ -835,20 +855,73 @@
     sw.forEach(b => b.classList.toggle('active', b.dataset.cview === C.view));
     if (!d) return;
     const rows = C.view === 'paid' ? d.paid : d.unpaid;
-    $('collectHint').textContent = C.view === 'paid' ? 'Tổng đã thu: ' + money(d.totalAmount) : 'Khách hàng chưa có khoản thu nào trong ngày.';
     if (!rows.length) { box.appendChild(el('p', { class: 'muted center', text: C.view === 'paid' ? 'Chưa có khách hàng nào nộp trong ngày.' : 'Tất cả khách hàng đã thu.' })); return; }
+    $('collectHint').textContent = C.view === 'paid'
+      ? 'Tổng đã thu: ' + money(d.totalAmount) + (isAdmin() ? ' · Chạm vào khoản tiền để sửa' : '')
+      : 'Chạm vào khách hàng để thu tiền ngay.';
     rows.forEach(c => {
       const sub = [c.phone].filter(Boolean).join(' · ');
       const kids = [el('b', { text: c.name })];
       if (sub) kids.push(el('small', { class: 'muted', text: sub }));
-      if (C.view === 'paid') kids.push(el('small', { text: money(c.amount) + ' · ' + c.methods.map(m => m.method + ' ' + money(m.amount)).join(' + ') }));
-      box.appendChild(el('div', { class: 'item' + (C.view === 'paid' ? ' paid' : ' unpaid') }, kids));
+      if (C.view === 'paid') {
+        if (c.pending || !c.tx || !isAdmin()) {
+          kids.push(el('small', { text: money(c.amount) + ' · ' + c.methods.map(m => m.method + ' ' + money(m.amount)).join(' + ') + (c.pending ? ' · đang gửi…' : '') }));
+        } else {
+          // Admin: mỗi khoản thu là một nút để sửa số tiền
+          c.tx.forEach(t => kids.push(el('button', { type: 'button', class: 'tx-chip', 'data-txid': t.id, text: money(t.amount) + ' · ' + (t.method || 'Khác') + '  ✎' })));
+        }
+        box.appendChild(el('div', { class: 'item paid' }, kids));
+      } else {
+        box.appendChild(el('button', { type: 'button', class: 'item unpaid tap', 'data-cid': c.id }, kids));
+      }
     });
   }
   async function loadCollect() {
     try { C.data = await api('collectionStatus', { date: $('cDate').value }); renderCollect(); } catch (e) { handleError(e); }
   }
   $('cDate').addEventListener('change', loadCollect);
+  // Chạm khoản tiền (đã thu) → admin sửa; chạm khách (chưa thu) → thu trực tiếp tại đây
+  $('collectList').addEventListener('click', e => {
+    const chip = e.target.closest('.tx-chip'), row = e.target.closest('.item.unpaid');
+    if (chip && C.data) {
+      const t = C.data.paid.reduce((f, c) => f || (c.tx || []).find(x => x.id === chip.dataset.txid), null);
+      if (t) openEdit(t, 'THU');
+    } else if (row && C.data) {
+      const c = C.data.unpaid.find(x => x.id === row.dataset.cid); if (c) openCollectDlg(c);
+    }
+  });
+  let cdCust = null;
+  bindAmount($('cdAmount'));
+  function openCollectDlg(c) {
+    cdCust = c; setMsg('cdMsg', '');
+    $('cdTitle').textContent = 'Thu tiền: ' + c.name;
+    $('cdSub').textContent = 'Ngày thu: ' + $('cDate').value.split('-').reverse().join('/') + ' (dương lịch)';
+    $('cdAmount').value = ''; $('cdOther').value = ''; $('cdAmount').quickRender();
+    const ps = $('cdPurpose'); clear(ps);
+    PURPOSES.THU.forEach(o => ps.appendChild(el('option', { value: o, text: isOther(o) ? o + ' (tự điền nội dung)' : o })));
+    ps.value = PURPOSES.THU[0]; $('cdOtherWrap').classList.add('hidden');
+    fillMethods($('cdMethod'));
+    openDialog($('collectDialog')); setTimeout(() => $('cdAmount').focus(), 150);
+  }
+  $('cdPurpose').addEventListener('change', () => $('cdOtherWrap').classList.toggle('hidden', !isOther($('cdPurpose').value)));
+  quickSuggest($('cdAmount'), $('cdQuick'), false);
+  $('collectForm').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const amount = amountVal($('cdAmount')), sel = $('cdPurpose').value, other = $('cdOther').value.trim();
+    if (!amount) { setMsg('cdMsg', 'Vui lòng nhập số tiền hợp lệ.', true); return; }
+    if (isOther(sel) && !other) { setMsg('cdMsg', 'Vui lòng tự điền nội dung.', true); $('cdOther').focus(); return; }
+    const date = $('cDate').value, method = $('cdMethod').value;
+    Outbox.add('createTransaction', { type: 'THU', date: date, customerId: cdCust.id, purpose: isOther(sel) ? other : sel, group: sel, amount: amount, method: method, note: '' });
+    bumpHome('THU', date, amount, method);
+    // Cập nhật ngay trên màn hình: chuyển khách sang "Đã thu", ở lại màn hình này để thu tiếp
+    const d = C.data;
+    if (d) {
+      d.unpaid = d.unpaid.filter(x => x.id !== cdCust.id); d.unpaidCount = d.unpaid.length;
+      d.paid.push({ id: cdCust.id, name: cdCust.name, phone: cdCust.phone, amount: amount, count: 1, pending: true, methods: [{ method: method || 'Khác', amount: amount }] });
+      d.paid.sort((a, b) => a.name.localeCompare(b.name, 'vi')); d.paidCount = d.paid.length; d.totalAmount += amount;
+    }
+    closeDialog($('collectDialog')); toast('Đã thu ' + money(amount) + ' – ' + cdCust.name); renderCollect();
+  });
   $('collectSwitch').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; C.view = b.dataset.cview; renderCollect(); });
   function enterCollect() { C.view = 'paid'; C.data = null; $('cDate').value = todayStr(); renderCollect(); loadCollect(); }
 
@@ -1157,7 +1230,7 @@
   $('frXlsx').addEventListener('click', () => doExportFam('XLSX'));
 
   Outbox.onFail = (e, job) => toast('Không lưu được một khoản: ' + e.message + ' (' + (job.params.amount ? money(job.params.amount) : '') + ')', true);
-  Outbox.onDone = (job) => { if (!Outbox.list().length) toast('✓ Đã lưu xong lên hệ thống'); };
+  Outbox.onDone = (job) => { if (!Outbox.list().length) { toast('✓ Đã lưu xong lên hệ thống'); if (nav.cur().name === 'collect') loadCollect(); } };
   Outbox.onAuth = () => { /* hết phiên: khoản được giữ lại, tự gửi sau khi đăng nhập lại */ };
   Outbox.store(Outbox.list()); Outbox.kick();
   const ENTER = {
