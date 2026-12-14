@@ -316,3 +316,15 @@ table.gd{border-collapse:separate;border-spacing:0;font-size:12px;white-space:no
 
 .gd td.d.edit{cursor:pointer}
 .gd td.d.edit:hover{outline:2px solid #2d7a46;outline-offset:-2px}
+
+/* Báo cáo tổng quan / chi tiết khách vay: ô rộng, kéo ngang xem phần sau, cố định cột STT + tên khách */
+.grid-wrap:has(.grid.lo),.grid-wrap:has(.grid.ld){overflow-x:auto;-webkit-overflow-scrolling:touch}
+.grid.lo,.grid.ld{table-layout:auto;width:100%;min-width:620px;font-size:15px;border-collapse:separate;border-spacing:0}
+.grid.lo th,.grid.lo td,.grid.ld th,.grid.ld td{padding:10px 12px;white-space:nowrap}
+.grid.lo td.wrap,.grid.ld td.wrap{white-space:normal;min-width:120px}
+.grid.lo th:nth-child(1),.grid.lo td:nth-child(1),.grid.ld th:nth-child(1),.grid.ld td:nth-child(1){position:sticky;left:0;z-index:3;min-width:48px;width:48px;text-align:center;background:#fff}
+.grid.lo th:nth-child(2),.grid.lo td:nth-child(2){position:sticky;left:48px;z-index:3;min-width:150px;max-width:190px;white-space:normal;background:#fff;box-shadow:2px 0 4px rgba(0,0,0,.12)}
+.grid.lo thead th:nth-child(1),.grid.lo thead th:nth-child(2),.grid.ld thead th:nth-child(1){background:var(--green);z-index:5}
+.grid.lo tfoot td,.grid.ld tfoot td{font-weight:800;background:#eef3ef!important}
+.grid.lo td.r,.grid.ld td.r{font-size:15px}
+.grid.lo tfoot td{background:#eef3ef}

@@ -1156,6 +1156,7 @@
     sel.value = LO.sel in { ALL: 1 } || LN.borrowers.some(c => c.id === LO.sel) ? LO.sel : 'ALL';
     loadLover();
   }
+  const mn = v => money(v);
   async function loadLover() {
     LO.sel = $('loSel').value || 'ALL';
     const r = await guard(() => api('loanOverview', { customerId: LO.sel }), 'loMsg'); if (!r) return;
@@ -1164,14 +1165,14 @@
     const tb = el('tbody');
     if (!r.rows.length) tb.appendChild(el('tr', { class: 'empty-row' }, [el('td', { colspan: '5', text: 'Chưa có khoản vay nào.' })]));
     r.rows.forEach((x, i) => {
-      const tr = el('tr', { class: 'clickable' }, [el('td', { class: 'c', text: String(i + 1) }), el('td', { class: 'wrap', text: x.name }), el('td', { class: 'r', text: money(x.vay) }), el('td', { class: 'r', text: money(x.tra) }), el('td', { class: 'r amt', text: money(x.remain) })]);
+      const tr = el('tr', { class: 'clickable' }, [el('td', { class: 'c', text: String(i + 1) }), el('td', { class: 'wrap', text: x.name }), el('td', { class: 'r', text: mn(x.vay) }), el('td', { class: 'r', text: mn(x.tra) }), el('td', { class: 'r amt', text: mn(x.remain) })]);
       tr.addEventListener('click', () => nav.go('ldetail', { customerId: x.customerId }));
       tb.appendChild(tr);
     });
     t.appendChild(tb);
-    t.appendChild(el('tfoot', null, [el('tr', null, [el('td', { colspan: '2', text: 'TỔNG (' + r.count + ' khách)' }), el('td', { class: 'r', text: money(r.totals.vay) }), el('td', { class: 'r', text: money(r.totals.tra) }), el('td', { class: 'r', text: money(r.totals.remain) })])]));
-    t.className = 'grid fam';
-    $('loHint').textContent = 'Chạm vào khách hàng để xem chi tiết vay và trả nợ.';
+    t.appendChild(el('tfoot', null, [el('tr', null, [el('td', { text: '' }), el('td', { text: 'TỔNG (' + r.count + ' khách)' }), el('td', { class: 'r', text: mn(r.totals.vay) }), el('td', { class: 'r', text: mn(r.totals.tra) }), el('td', { class: 'r', text: mn(r.totals.remain) })])]));
+    t.className = 'grid lo';
+    $('loHint').textContent = 'Chạm vào khách hàng để xem chi tiết · Kéo ngang để xem hết các cột.';
   }
   $('loSel').addEventListener('change', loadLover);
   async function doExportLover(format) {
@@ -1200,8 +1201,8 @@
       tb.appendChild(tr);
     });
     t.appendChild(tb);
-    t.appendChild(el('tfoot', null, [el('tr', null, [el('td', { colspan: '3', text: 'CÒN LẠI' }), el('td', { class: 'r', text: money(r.remain) }), el('td', { text: '' })])]));
-    t.className = 'grid';
+    t.appendChild(el('tfoot', null, [el('tr', null, [el('td', { text: '' }), el('td', { text: 'CÒN LẠI' }), el('td', { text: '' }), el('td', { class: 'r', text: money(r.remain) }), el('td', { text: '' })])]));
+    t.className = 'grid ld';
   }
 
   /* ---------- Chi tiêu gia đình ---------- */
