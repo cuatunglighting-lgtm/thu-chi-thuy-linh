@@ -352,3 +352,29 @@ table.gd{border-collapse:separate;border-spacing:0;font-size:12px;white-space:no
 .grid.expense td.amt.tm{color:#b5382b}.grid.expense td.amt.ck{color:#e67e22}
 .grid td.amt.ot{color:#555}
 #scr-result .pay-legend.chi .tm{color:#b5382b}#scr-result .pay-legend.chi .ck{color:#e67e22}
+
+/* ===== Lịch tháng 1 bảng: dòng TM / CK từng khách, màu theo hình thức ===== */
+.gd td.d.tm,.gd td.tt.tm,.gd td.ht.tm,.gd tr.foot.sub.tm td.d,.gd tr.foot.sub.tm td.tt{color:#1a7a3c}
+.gd td.d.ck,.gd td.tt.ck,.gd td.ht.ck,.gd tr.foot.sub.ck td.d,.gd tr.foot.sub.ck td.tt{color:#1565c0}
+.gd td.d.ot,.gd td.tt.ot,.gd td.ht.ot{color:#555}
+.gd.chi td.d.tm,.gd.chi td.tt.tm,.gd.chi td.ht.tm,.gd.chi tr.foot.sub.tm td.d,.gd.chi tr.foot.sub.tm td.tt{color:#b5382b}
+.gd.chi td.d.ck,.gd.chi td.tt.ck,.gd.chi td.ht.ck,.gd.chi tr.foot.sub.ck td.d,.gd.chi tr.foot.sub.ck td.tt{color:#e67e22}
+.gd td.d.ck.has{background:#e6effa}.gd.chi td.d.ck.has{background:#fdf0e1}.gd.chi td.d.tm.has{background:#fdeceb}
+.gd th.ht,.gd td.ht{width:34px;min-width:34px;font-size:11px;font-weight:800}
+.gd tr.second td{border-top:1px dashed #b8c4bd}
+.gd tr.first td.stt,.gd tr.first td.nm{border-top:2px solid #9fb3a8}
+.gd tr.foot.sub td{bottom:auto}
+.gd-legend .lg.tm{color:#1a7a3c;font-weight:800}.gd-legend .lg.ck{color:#1565c0;font-weight:800}
+.gd-legend.chi .lg.tm{color:#b5382b}.gd-legend.chi .lg.ck{color:#e67e22}
+
+/* ===== Báo cáo tháng/năm theo khách: ô rộng, kéo ngang, ghim STT + Khách hàng ===== */
+.grid-wrap.wide{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.grid.rp{table-layout:auto;width:100%;min-width:640px;font-size:15px;border-collapse:separate;border-spacing:0}
+.grid.rp th,.grid.rp td{padding:10px 12px;white-space:nowrap}
+.grid.rp td.wrap{white-space:normal;min-width:150px;max-width:210px}
+.grid.rp th:nth-child(1),.grid.rp td:nth-child(1){position:sticky;left:0;z-index:3;min-width:48px;width:48px;text-align:center;background:#fff}
+.grid.rp th:nth-child(2),.grid.rp td:nth-child(2){position:sticky;left:48px;z-index:3;min-width:150px;max-width:210px;white-space:normal;background:#fff;box-shadow:2px 0 4px rgba(0,0,0,.12)}
+.grid.rp thead th:nth-child(1),.grid.rp thead th:nth-child(2){background:var(--green);z-index:5}
+.grid.rp tfoot td{font-weight:800;background:#eef3ef}
+.grid.rp tfoot td:nth-child(1),.grid.rp tfoot td:nth-child(2){background:#eef3ef}
+.grid.rp td.c{text-align:center}
