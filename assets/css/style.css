@@ -334,3 +334,5 @@ table.gd{border-collapse:separate;border-spacing:0;font-size:12px;white-space:no
 .grid tr.sec-sum td{background:#f4f1e8;font-weight:800}
 .grid tr.sec-sum td.r{color:#173d38}
 .grid tr.sec-row + tr.empty-row td{padding:8px 12px;text-align:left;font-size:14px;color:#777}
+.grid tr.sec-row .sec-txt{position:sticky;left:10px;display:inline-block;white-space:nowrap}
+.buoi-bar{margin-top:8px}.buoi-bar .btn.active{background:#b38b48;color:#fff;border-color:#b38b48}

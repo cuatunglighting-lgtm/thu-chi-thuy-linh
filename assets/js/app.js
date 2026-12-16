@@ -520,11 +520,20 @@
     }
     // Theo ngày: bỏ cột ngày (đã chọn sẵn). Thứ tự: STT, Khách hàng, Số tiền, Hình thức, Mục đích, SĐT, Ghi chú, Giờ.
     const byDay = d.period === 'NGAY';
+    // Nút SÁNG / CHIỀU (chỉ báo cáo/tìm kiếm theo ngày): lọc theo giờ ghi nhận; bấm lại để xem cả ngày.
+    $('buoiBar').classList.toggle('hidden', !byDay);
+    if (!byDay) L.buoi = '';
+    const hrOf = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t.time || ''); return m ? Number(m[1]) + Number(m[2]) / 60 : -1; };
+    const buoi = L.buoi || '';
+    $('buoiSang').classList.toggle('active', buoi === 'SANG'); $('buoiChieu').classList.toggle('active', buoi === 'CHIEU');
+    const rows = !byDay || !buoi ? d.rows : d.rows.filter(t => buoi === 'SANG' ? (hrOf(t) >= 6 && hrOf(t) < 12) : (hrOf(t) >= 12 && hrOf(t) < 20));
+    const rowsTotal = rows.reduce((z, x) => z + x.amount, 0);
+    if (byDay && buoi) $('resHint').textContent = (buoi === 'SANG' ? 'Buổi SÁNG (6h–12h)' : 'Buổi CHIỀU (12h–20h)') + ' · ' + rows.length + ' giao dịch · bấm lại nút để xem cả ngày' + (isAdmin() ? ' · Chạm vào dòng để sửa/hủy' : '');
     const cols = [{ h: 'STT', k: 'c' }, byDay ? null : { h: 'Ngày (âm lịch)', k: 'c' }, { h: 'Khách hàng', k: 'wrap' }, { h: 'Số tiền', k: 'r amt' }, { h: 'Hình thức', k: 'wrap' }, { h: 'Mục đích', k: 'wrap' }, { h: 'SĐT', k: 'c' }, { h: 'Ghi chú', k: 'wrap' }, { h: 'Giờ', k: 'c' }].filter(Boolean);
     const th = el('tr'); cols.forEach(c => th.appendChild(el('th', { text: c.h })));
     g.appendChild(el('thead', null, [th]));
     const tb = el('tbody');
-    if (!d.rows.length) tb.appendChild(el('tr', { class: 'empty-row' }, [el('td', { colspan: String(cols.length), text: 'Không có giao dịch nào trong kỳ này.' })]));
+    if (!rows.length) tb.appendChild(el('tr', { class: 'empty-row' }, [el('td', { colspan: String(cols.length), text: 'Không có giao dịch nào trong kỳ này.' })]));
     const amtIdx0 = cols.findIndex(c => c.h === 'Số tiền');
     const addRow = (t, i) => {
       const val = { 'STT': String(i + 1), 'Ngày (âm lịch)': t.lunar || vnDate(t.date), 'Giờ': t.time || '', 'Khách hàng': t.customer, 'Số tiền': money(t.amount), 'Hình thức': t.method || '', 'Mục đích': t.purpose, 'SĐT': t.phone, 'Ghi chú': t.note };
@@ -532,36 +541,21 @@
       if (isAdmin()) { tr.className = 'clickable'; tr.addEventListener('click', () => openEdit(t, d.type)); }
       tb.appendChild(tr);
     };
-    if (byDay && d.rows.length) {
-      // Báo cáo/tìm kiếm trong ngày: chia buổi sáng (6h–12h), buổi chiều (12h–20h) theo giờ ghi nhận; dòng nào cũng chạm để xem/sửa như cũ.
-      const hr = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t.time || ''); return m ? Number(m[1]) + Number(m[2]) / 60 : -1; };
-      const secs = [
-        { name: 'BUỔI SÁNG (6h – 12h)', sum: 'Cộng buổi sáng', f: t => hr(t) >= 6 && hr(t) < 12, list: [] },
-        { name: 'BUỔI CHIỀU (12h – 20h)', sum: 'Cộng buổi chiều', f: t => hr(t) >= 12 && hr(t) < 20, list: [] },
-        { name: 'NGOÀI GIỜ (trước 6h / sau 20h / không rõ giờ)', sum: 'Cộng ngoài giờ', f: () => true, list: [] }
-      ];
-      d.rows.forEach(t => { secs.find(x => x.f(t)).list.push(t); });
-      secs.forEach((sc, si) => {
-        if (si === 2 && !sc.list.length) return;
-        tb.appendChild(el('tr', { class: 'sec-row' }, [el('td', { colspan: String(cols.length), text: sc.name + ' · ' + sc.list.length + ' giao dịch' })]));
-        if (!sc.list.length) { tb.appendChild(el('tr', { class: 'empty-row' }, [el('td', { colspan: String(cols.length), text: 'Chưa có giao dịch.' })])); return; }
-        sc.list.forEach((t, i) => addRow(t, i));
-        tb.appendChild(el('tr', { class: 'sec-sum' }, [
-          el('td', { colspan: String(amtIdx0), text: sc.sum + ' (' + sc.list.length + ' GD)' }),
-          el('td', { class: 'r', text: money(sc.list.reduce((z, x) => z + x.amount, 0)) }),
-          el('td', { colspan: String(cols.length - amtIdx0 - 1), text: '' })
-        ]));
-      });
-    } else d.rows.forEach((t, i) => addRow(t, i));
+    rows.forEach((t, i) => addRow(t, i));
     g.appendChild(tb);
     const amtIdx = cols.findIndex(c => c.h === 'Số tiền');
     const foot = el('tr');
-    foot.appendChild(el('td', { colspan: String(amtIdx), text: 'TỔNG ' + (d.type === 'THU' ? 'THU' : 'CHI') + ' (' + d.count + ' giao dịch)' }));
-    foot.appendChild(el('td', { class: 'r', text: money(d.total) }));
+    foot.appendChild(el('td', { colspan: String(amtIdx), text: 'TỔNG ' + (d.type === 'THU' ? 'THU' : 'CHI') + (byDay && buoi ? (buoi === 'SANG' ? ' SÁNG' : ' CHIỀU') : '') + ' (' + rows.length + ' giao dịch)' }));
+    foot.appendChild(el('td', { class: 'r', text: money(rowsTotal) }));
     foot.appendChild(el('td', { colspan: String(cols.length - amtIdx - 1), text: '' }));
     g.appendChild(el('tfoot', null, [foot]));
     g.className = 'grid ' + (d.type === 'THU' ? 'income' : 'expense');
   }
+  [['buoiSang', 'SANG'], ['buoiChieu', 'CHIEU']].forEach(([id, v]) => $(id).addEventListener('click', () => {
+    if (!state.last) return;
+    state.last.buoi = state.last.buoi === v ? '' : v;
+    renderResult();
+  }));
   $('resTypeSwitch').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b || !state.last) return;
     const t = b.dataset.rtype; if (t === state.last.data.type) return;
