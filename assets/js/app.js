@@ -525,12 +525,34 @@
     g.appendChild(el('thead', null, [th]));
     const tb = el('tbody');
     if (!d.rows.length) tb.appendChild(el('tr', { class: 'empty-row' }, [el('td', { colspan: String(cols.length), text: 'Không có giao dịch nào trong kỳ này.' })]));
-    d.rows.forEach((t, i) => {
+    const amtIdx0 = cols.findIndex(c => c.h === 'Số tiền');
+    const addRow = (t, i) => {
       const val = { 'STT': String(i + 1), 'Ngày (âm lịch)': t.lunar || vnDate(t.date), 'Giờ': t.time || '', 'Khách hàng': t.customer, 'Số tiền': money(t.amount), 'Hình thức': t.method || '', 'Mục đích': t.purpose, 'SĐT': t.phone, 'Ghi chú': t.note };
       const tr = el('tr', null, cols.map(c => el('td', { class: c.k, text: val[c.h] })));
       if (isAdmin()) { tr.className = 'clickable'; tr.addEventListener('click', () => openEdit(t, d.type)); }
       tb.appendChild(tr);
-    });
+    };
+    if (byDay && d.rows.length) {
+      // Báo cáo/tìm kiếm trong ngày: chia buổi sáng (6h–12h), buổi chiều (12h–20h) theo giờ ghi nhận; dòng nào cũng chạm để xem/sửa như cũ.
+      const hr = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t.time || ''); return m ? Number(m[1]) + Number(m[2]) / 60 : -1; };
+      const secs = [
+        { name: 'BUỔI SÁNG (6h – 12h)', sum: 'Cộng buổi sáng', f: t => hr(t) >= 6 && hr(t) < 12, list: [] },
+        { name: 'BUỔI CHIỀU (12h – 20h)', sum: 'Cộng buổi chiều', f: t => hr(t) >= 12 && hr(t) < 20, list: [] },
+        { name: 'NGOÀI GIỜ (trước 6h / sau 20h / không rõ giờ)', sum: 'Cộng ngoài giờ', f: () => true, list: [] }
+      ];
+      d.rows.forEach(t => { secs.find(x => x.f(t)).list.push(t); });
+      secs.forEach((sc, si) => {
+        if (si === 2 && !sc.list.length) return;
+        tb.appendChild(el('tr', { class: 'sec-row' }, [el('td', { colspan: String(cols.length), text: sc.name + ' · ' + sc.list.length + ' giao dịch' })]));
+        if (!sc.list.length) { tb.appendChild(el('tr', { class: 'empty-row' }, [el('td', { colspan: String(cols.length), text: 'Chưa có giao dịch.' })])); return; }
+        sc.list.forEach((t, i) => addRow(t, i));
+        tb.appendChild(el('tr', { class: 'sec-sum' }, [
+          el('td', { colspan: String(amtIdx0), text: sc.sum + ' (' + sc.list.length + ' GD)' }),
+          el('td', { class: 'r', text: money(sc.list.reduce((z, x) => z + x.amount, 0)) }),
+          el('td', { colspan: String(cols.length - amtIdx0 - 1), text: '' })
+        ]));
+      });
+    } else d.rows.forEach((t, i) => addRow(t, i));
     g.appendChild(tb);
     const amtIdx = cols.findIndex(c => c.h === 'Số tiền');
     const foot = el('tr');

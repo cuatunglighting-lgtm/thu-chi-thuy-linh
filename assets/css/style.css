@@ -328,3 +328,9 @@ table.gd{border-collapse:separate;border-spacing:0;font-size:12px;white-space:no
 .grid.lo tfoot td,.grid.ld tfoot td{font-weight:800;background:#eef3ef!important}
 .grid.lo td.r,.grid.ld td.r{font-size:15px}
 .grid.lo tfoot td{background:#eef3ef}
+
+/* Báo cáo trong ngày: nhóm buổi sáng / chiều */
+.grid tr.sec-row td{background:#e6efe9;color:#173d38;font-weight:800;text-align:left;padding:9px 12px;border-top:2px solid #b38b48}
+.grid tr.sec-sum td{background:#f4f1e8;font-weight:800}
+.grid tr.sec-sum td.r{color:#173d38}
+.grid tr.sec-row + tr.empty-row td{padding:8px 12px;text-align:left;font-size:14px;color:#777}
