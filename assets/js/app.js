@@ -500,21 +500,23 @@
     $('exportBar').classList.remove('hidden'); // xuất file có ở cả Tìm kiếm và Báo cáo
     $('resHint').textContent = (d.type === 'THU' ? 'Chi tiết THU' : 'Chi tiết CHI') + ' · ' + d.count + ' giao dịch' + (isAdmin() ? ' · Chạm vào dòng để sửa/hủy' : '');
     $('gridBtn').classList.toggle('hidden', !(d.grouped && d.period === 'THANG'));
-    const g = $('grid'); clear(g);
+    const g = $('grid'); clear(g); clear($('extraGrids')); $('cap1').classList.add('hidden');
     // Tháng/năm + tất cả khách: tổng tiền từng khách; chạm vào khách để xem chi tiết tháng/năm của khách đó.
     if (d.grouped) {
       $('resHint').textContent = 'Tổng ' + (d.type === 'THU' ? 'THU' : 'CHI') + ' theo khách hàng · ' + d.groups.length + ' khách · Chạm vào khách hàng để xem chi tiết';
-      const th0 = el('tr'); ['STT', 'Khách hàng', 'Số GD', 'Tổng tiền'].forEach(h => th0.appendChild(el('th', { text: h })));
+      $('buoiBar').classList.add('hidden'); $('payLegend').classList.add('hidden'); $('cap1').classList.add('hidden');
+      const th0 = el('tr'); ['STT', 'Khách hàng', 'Số GD', 'Số GD TM', 'Số GD CK', 'Tổng tiền'].forEach(h => th0.appendChild(el('th', { text: h })));
       g.appendChild(el('thead', null, [th0]));
       const tb0 = el('tbody');
-      if (!d.groups.length) tb0.appendChild(el('tr', { class: 'empty-row' }, [el('td', { colspan: '4', text: 'Không có giao dịch nào trong kỳ này.' })]));
+      if (!d.groups.length) tb0.appendChild(el('tr', { class: 'empty-row' }, [el('td', { colspan: '6', text: 'Không có giao dịch nào trong kỳ này.' })]));
       d.groups.forEach((x, i) => {
-        const tr = el('tr', { class: 'clickable' }, [el('td', { class: 'c', text: String(i + 1) }), el('td', { class: 'wrap', text: x.customer }), el('td', { class: 'c', text: String(x.count) }), el('td', { class: 'r amt', text: money(x.amount) })]);
+        const tr = el('tr', { class: 'clickable' }, [el('td', { class: 'c', text: String(i + 1) }), el('td', { class: 'wrap', text: x.customer }), el('td', { class: 'c', text: String(x.count) }), el('td', { class: 'c', text: String(x.tm || 0) }), el('td', { class: 'c', text: String(x.ck || 0) }), el('td', { class: 'r amt', text: money(x.amount) })]);
         tr.addEventListener('click', () => drillCustomer(x.customerId));
         tb0.appendChild(tr);
       });
       g.appendChild(tb0);
-      g.appendChild(el('tfoot', null, [el('tr', null, [el('td', { colspan: '2', text: 'TỔNG ' + (d.type === 'THU' ? 'THU' : 'CHI') }), el('td', { class: 'c', text: String(d.count) }), el('td', { class: 'r', text: money(d.total) })])]));
+      const sm = k => d.groups.reduce((z, x) => z + (x[k] || 0), 0);
+      g.appendChild(el('tfoot', null, [el('tr', null, [el('td', { colspan: '2', text: 'TỔNG ' + (d.type === 'THU' ? 'THU' : 'CHI') }), el('td', { class: 'c', text: String(d.count) }), el('td', { class: 'c', text: String(sm('tm')) }), el('td', { class: 'c', text: String(sm('ck')) }), el('td', { class: 'r', text: money(d.total) })])]));
       g.className = 'grid fam ' + (d.type === 'THU' ? 'income' : 'expense');
       return;
     }
@@ -527,30 +529,60 @@
     const buoi = L.buoi || '';
     $('buoiSang').classList.toggle('active', buoi === 'SANG'); $('buoiChieu').classList.toggle('active', buoi === 'CHIEU');
     const rows = !byDay || !buoi ? d.rows : d.rows.filter(t => buoi === 'SANG' ? (hrOf(t) >= 6 && hrOf(t) < 12) : (hrOf(t) >= 12 && hrOf(t) < 20));
-    const rowsTotal = rows.reduce((z, x) => z + x.amount, 0);
     if (byDay && buoi) $('resHint').textContent = (buoi === 'SANG' ? 'Buổi SÁNG (6h–12h)' : 'Buổi CHIỀU (12h–20h)') + ' · ' + rows.length + ' giao dịch · bấm lại nút để xem cả ngày' + (isAdmin() ? ' · Chạm vào dòng để sửa/hủy' : '');
     const cols = [{ h: 'STT', k: 'c' }, byDay ? null : { h: 'Ngày (âm lịch)', k: 'c' }, { h: 'Khách hàng', k: 'wrap' }, { h: 'Số tiền', k: 'r amt' }, { h: 'Hình thức', k: 'wrap' }, { h: 'Mục đích', k: 'wrap' }, { h: 'SĐT', k: 'c' }, { h: 'Ghi chú', k: 'wrap' }, { h: 'Giờ', k: 'c' }].filter(Boolean);
-    const th = el('tr'); cols.forEach(c => th.appendChild(el('th', { text: c.h })));
-    g.appendChild(el('thead', null, [th]));
-    const tb = el('tbody');
-    if (!rows.length) tb.appendChild(el('tr', { class: 'empty-row' }, [el('td', { colspan: String(cols.length), text: 'Không có giao dịch nào trong kỳ này.' })]));
-    const amtIdx0 = cols.findIndex(c => c.h === 'Số tiền');
-    const addRow = (t, i) => {
-      const val = { 'STT': String(i + 1), 'Ngày (âm lịch)': t.lunar || vnDate(t.date), 'Giờ': t.time || '', 'Khách hàng': t.customer, 'Số tiền': money(t.amount), 'Hình thức': t.method || '', 'Mục đích': t.purpose, 'SĐT': t.phone, 'Ghi chú': t.note };
-      const tr = el('tr', null, cols.map(c => el('td', { class: c.k, text: val[c.h] })));
-      if (isAdmin()) { tr.className = 'clickable'; tr.addEventListener('click', () => openEdit(t, d.type)); }
-      tb.appendChild(tr);
+    // Tách riêng 2 bảng: TIỀN MẶT và CHUYỂN KHOẢN (hình thức khác → bảng thứ 3, chỉ hiện khi có).
+    const isCK = t => /chuy[eể]n/i.test(t.method || '');
+    const isTM = t => !isCK(t) && (!t.method || /ti[eề]n m[aặ]t/i.test(t.method));
+    // Theo ngày: 2 bảng riêng. Theo tháng/năm của một khách: 1 bảng, số tiền tô màu theo hình thức.
+    const parts = byDay ? [
+      { name: 'TIỀN MẶT', list: rows.filter(isTM), always: true },
+      { name: 'CHUYỂN KHOẢN', list: rows.filter(isCK), always: true },
+      { name: 'HÌNH THỨC KHÁC', list: rows.filter(t => !isTM(t) && !isCK(t)), always: false }
+    ].filter(x => x.always || x.list.length) : [{ name: '', list: rows, always: true }];
+    const payCls = t => (isCK(t) ? 'ck' : isTM(t) ? 'tm' : 'ot');
+    $('payLegend').className = 'pay-legend' + (d.type === 'CHI' ? ' chi' : '') + (byDay || !rows.length ? ' hidden' : '');
+    clear($('payLegend'));
+    $('payLegend').appendChild(el('span', { class: 'lg tm', text: '● Tiền mặt' })); $('payLegend').appendChild(el('span', { class: 'lg ck', text: '● Chuyển khoản' }));
+    const tag = (d.type === 'THU' ? 'THU' : 'CHI') + (byDay && buoi ? (buoi === 'SANG' ? ' SÁNG' : ' CHIỀU') : '');
+    const holder = $('extraGrids'); clear(holder);
+    const build = (tbl, part, idx) => {
+      clear(tbl);
+      const th = el('tr'); cols.forEach(c => th.appendChild(el('th', { text: c.h })));
+      tbl.appendChild(el('thead', null, [th]));
+      const tb = el('tbody');
+      if (!part.list.length) tb.appendChild(el('tr', { class: 'empty-row' }, [el('td', { colspan: String(cols.length), text: part.name ? 'Không có giao dịch ' + part.name.toLowerCase() + '.' : 'Không có giao dịch nào trong kỳ này.' })]));
+      part.list.forEach((t, i) => {
+        const val = { 'STT': String(i + 1), 'Ngày (âm lịch)': t.lunar || vnDate(t.date), 'Giờ': t.time || '', 'Khách hàng': t.customer, 'Số tiền': money(t.amount), 'Hình thức': t.method || '', 'Mục đích': t.purpose, 'SĐT': t.phone, 'Ghi chú': t.note };
+        const tr = el('tr', null, cols.map(c => el('td', { class: c.k + (c.h === 'Số tiền' ? ' ' + payCls(t) : ''), text: val[c.h] })));
+        if (isAdmin()) { tr.className = 'clickable'; tr.addEventListener('click', () => openEdit(t, d.type)); }
+        tb.appendChild(tr);
+      });
+      tbl.appendChild(tb);
+      const amtIdx = cols.findIndex(c => c.h === 'Số tiền');
+      const foot = el('tr');
+      foot.appendChild(el('td', { colspan: String(amtIdx), text: 'TỔNG ' + tag + (part.name ? ' ' + part.name : '') + ' (' + part.list.length + ' GD)' }));
+      foot.appendChild(el('td', { class: 'r', text: money(part.list.reduce((z, x) => z + x.amount, 0)) }));
+      foot.appendChild(el('td', { colspan: String(cols.length - amtIdx - 1), text: '' }));
+      tbl.appendChild(el('tfoot', null, [foot]));
+      tbl.className = 'grid ' + (d.type === 'THU' ? 'income' : 'expense');
     };
-    rows.forEach((t, i) => addRow(t, i));
-    g.appendChild(tb);
-    const amtIdx = cols.findIndex(c => c.h === 'Số tiền');
-    const foot = el('tr');
-    foot.appendChild(el('td', { colspan: String(amtIdx), text: 'TỔNG ' + (d.type === 'THU' ? 'THU' : 'CHI') + (byDay && buoi ? (buoi === 'SANG' ? ' SÁNG' : ' CHIỀU') : '') + ' (' + rows.length + ' giao dịch)' }));
-    foot.appendChild(el('td', { class: 'r', text: money(rowsTotal) }));
-    foot.appendChild(el('td', { colspan: String(cols.length - amtIdx - 1), text: '' }));
-    g.appendChild(el('tfoot', null, [foot]));
-    g.className = 'grid ' + (d.type === 'THU' ? 'income' : 'expense');
+    $('cap1').textContent = parts[0].name + ' · ' + parts[0].list.length + ' giao dịch'; $('cap1').classList.toggle('hidden', !byDay);
+    build(g, parts[0], 0);
+    parts.slice(1).forEach((pt, i) => {
+      holder.appendChild(el('h4', { class: 'tbl-cap', text: pt.name + ' · ' + pt.list.length + ' giao dịch' }));
+      const t2 = el('table', { class: 'grid' });
+      holder.appendChild(el('div', { class: 'grid-wrap' }, [t2]));
+      build(t2, pt, i + 1);
+    });
   }
+  // Nút "Xuất file": bấm ra 2 lựa chọn PDF / Excel; chạm ra ngoài hoặc chọn xong thì đóng.
+  document.addEventListener('click', e => {
+    const main = e.target.closest('.exp-main');
+    document.querySelectorAll('.exp-menu').forEach(m => { if (!main || m !== main.parentNode.querySelector('.exp-menu')) m.classList.add('hidden'); });
+    if (main) { main.parentNode.querySelector('.exp-menu').classList.toggle('hidden'); return; }
+    if (e.target.closest('.exp-menu')) e.target.closest('.exp-menu').classList.add('hidden');
+  });
   [['buoiSang', 'SANG'], ['buoiChieu', 'CHIEU']].forEach(([id, v]) => $(id).addEventListener('click', () => {
     if (!state.last) return;
     state.last.buoi = state.last.buoi === v ? '' : v;
@@ -587,32 +619,50 @@
     $('gdTitle').textContent = d.label;
     $('gdSub').textContent = 'Tổng ' + lab + ': ' + money(d.total) + ' · ' + d.rows.length + ' khách · ' + d.emptyDays.length + ' ngày không có ' + lab;
     setSeg($('gdTypeSwitch'), 'gtype', d.type);
-    const t = $('gdTable'); clear(t);
-    const empty = {}; d.emptyDays.forEach(x => { empty[x] = true; });
-    const hr = el('tr', null, [el('th', { class: 'stt', text: 'STT' }), el('th', { class: 'nm', text: 'Họ tên' })]);
-    for (let i = 1; i <= d.n; i++) hr.appendChild(el('th', { class: empty[i] ? 'nod' : '', text: String(i) }));
-    hr.appendChild(el('th', { class: 'tt', text: 'TỔNG ' + lab.toUpperCase() }));
-    t.appendChild(el('thead', null, [hr]));
-    const tb = el('tbody');
-    if (!d.rows.length) tb.appendChild(el('tr', null, [el('td', { colspan: String(d.n + 3), class: 'gd-empty', text: 'Không có giao dịch nào trong tháng này.' })]));
-    d.rows.forEach((r, i) => {
-      const tr = el('tr', null, [el('td', { class: 'stt', text: String(i + 1) }), el('td', { class: 'nm', text: r.customer })]);
-      r.days.forEach((v, di) => {
-        const td = el('td', { class: 'd' + (v ? ' has' : ''), text: v ? kfmt(v) : '' });
-        // Admin: chạm ô có tiền → mở đúng giao dịch của khách trong ngày đó để sửa/hủy
-        if (v && isAdmin()) { td.classList.add('edit'); td.addEventListener('click', () => openGridCell(r, di)); }
-        tr.appendChild(td);
+    // Tách 2 bảng riêng: TIỀN MẶT và CHUYỂN KHOẢN (thêm "Hình thức khác" nếu có).
+    const gparts = d.parts && d.parts.length ? d.parts : [{ name: '', rows: d.rows, colTotals: d.colTotals, emptyDays: d.emptyDays, total: d.total, count: d.count }];
+    const drawGrid = (t, pt) => {
+      clear(t);
+      const pe = {}; pt.emptyDays.forEach(x => { pe[x] = true; });
+      const hr = el('tr', null, [el('th', { class: 'stt', text: 'STT' }), el('th', { class: 'nm', text: 'Họ tên' })]);
+      for (let i = 1; i <= d.n; i++) hr.appendChild(el('th', { class: pe[i] ? 'nod' : '', text: String(i) }));
+      hr.appendChild(el('th', { class: 'tt', text: 'TỔNG ' + lab.toUpperCase() }));
+      t.appendChild(el('thead', null, [hr]));
+      const tb = el('tbody');
+      if (!pt.rows.length) tb.appendChild(el('tr', null, [el('td', { colspan: String(d.n + 3), class: 'gd-empty', text: 'Không có giao dịch ' + (pt.name ? pt.name.toLowerCase() + ' ' : '') + 'trong tháng này.' })]));
+      pt.rows.forEach((r, i) => {
+        const tr = el('tr', null, [el('td', { class: 'stt', text: String(i + 1) }), el('td', { class: 'nm', text: r.customer })]);
+        r.days.forEach((v, di) => {
+          const td = el('td', { class: 'd' + (v ? ' has' : ''), text: v ? kfmt(v) : '' });
+          // Admin: chạm ô có tiền → mở đúng giao dịch của khách trong ngày đó để sửa/hủy
+          if (v && isAdmin()) { td.classList.add('edit'); td.addEventListener('click', () => openGridCell(r, di)); }
+          tr.appendChild(td);
+        });
+        tr.appendChild(el('td', { class: 'tt', text: money(r.total).replace(' ₫', '') }));
+        tb.appendChild(tr);
       });
-      tr.appendChild(el('td', { class: 'tt', text: money(r.total).replace(' ₫', '') }));
-      tb.appendChild(tr);
+      t.appendChild(tb);
+      if (pt.rows.length) {
+        const fr = el('tr', { class: 'foot' }, [el('td', { class: 'stt', text: '' }), el('td', { class: 'nm', text: 'TỔNG NGÀY' })]);
+        pt.colTotals.forEach(v => fr.appendChild(el('td', { class: 'd' + (v ? '' : ' no'), text: v ? kfmt(v) : '—' })));
+        fr.appendChild(el('td', { class: 'tt', text: money(pt.total).replace(' ₫', '') }));
+        t.appendChild(el('tfoot', null, [fr]));
+      }
+    };
+    const capOf = pt => pt.name + ' · ' + pt.rows.length + ' khách · ' + money(pt.total);
+    const gx = $('gdExtra'); clear(gx);
+    $('gdCap1').textContent = gparts[0].name ? capOf(gparts[0]) : ''; $('gdCap1').classList.toggle('hidden', !gparts[0].name);
+    const none = pt => el('p', { class: 'muted small gd-none', text: 'Không có giao dịch ' + (pt.name ? pt.name.toLowerCase() + ' ' : '') + 'trong tháng này.' });
+    const sc0 = $('gdTable').parentNode, e0 = !gparts[0].rows.length && !!gparts[0].name;
+    sc0.classList.toggle('hidden', e0);
+    if (e0) gx.appendChild(none(gparts[0])); else drawGrid($('gdTable'), gparts[0]);
+    gparts.slice(1).forEach(pt => {
+      gx.appendChild(el('h4', { class: 'tbl-cap', text: capOf(pt) }));
+      if (!pt.rows.length) { gx.appendChild(none(pt)); return; }
+      const t2 = el('table', { class: 'gd' });
+      gx.appendChild(el('div', { class: 'gd-scroll' }, [t2]));
+      drawGrid(t2, pt);
     });
-    t.appendChild(tb);
-    if (d.rows.length) {
-      const fr = el('tr', { class: 'foot' }, [el('td', { class: 'stt', text: '' }), el('td', { class: 'nm', text: 'TỔNG NGÀY' })]);
-      d.colTotals.forEach(v => fr.appendChild(el('td', { class: 'd' + (v ? '' : ' no'), text: v ? kfmt(v) : '—' })));
-      fr.appendChild(el('td', { class: 'tt', text: money(d.total).replace(' ₫', '') }));
-      t.appendChild(el('tfoot', null, [fr]));
-    }
     $('gdTypeSwitch').classList.toggle('expense-on', d.type === 'CHI');
   }
   $('gdTypeSwitch').addEventListener('click', e => {

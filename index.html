@@ -162,16 +162,16 @@
           <button type="button" data-rtype="CHI">Chi tiết CHI</button>
         </div>
         <p class="muted small" id="resHint"></p>
-        <div class="row2 hidden" id="exportBar">
-          <button class="btn primary" id="exportPdf" type="button">⬇ Xuất PDF</button>
-          <button class="btn outline" id="exportXlsx" type="button">⬇ Xuất Excel</button>
-        </div>
+        <p class="pay-legend hidden" id="payLegend"></p>
+        <div class="exp-wrap hidden" id="exportBar"><button class="btn primary exp-main" type="button">⬇ Xuất file ▾</button><div class="exp-menu hidden"><button class="btn outline xm" id="exportPdf" type="button">📄 Xuất PDF</button><button class="btn outline xm" id="exportXlsx" type="button">📊 Xuất Excel</button></div></div>
         <div class="row2 buoi-bar hidden" id="buoiBar">
-          <button class="btn outline" id="buoiSang" type="button">☀ SÁNG (6h–12h)</button>
-          <button class="btn outline" id="buoiChieu" type="button">🌤 CHIỀU (12h–20h)</button>
+          <button class="btn outline" id="buoiSang" type="button">☀ SÁNG 6–12h</button>
+          <button class="btn outline" id="buoiChieu" type="button">🌤 CHIỀU 12–20h</button>
         </div>
         <button type="button" class="detailbtn hidden" id="gridBtn">📅 Xem chi tiết theo ngày</button>
+        <h4 class="tbl-cap hidden" id="cap1"></h4>
         <div class="grid-wrap"><table class="grid" id="grid"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+        <div id="extraGrids"></div>
       </div>
     </section>
 
@@ -186,12 +186,11 @@
         </div>
         <div class="gd-legend"><span><i class="has"></i>Có phát sinh</span><span><i class="no"></i>Ngày không có</span><span>Ô ngày: nghìn đồng</span></div>
         <p id="gdMsg" class="message" role="alert"></p>
+        <h4 class="tbl-cap hidden" id="gdCap1"></h4>
         <div class="gd-scroll"><table class="gd" id="gdTable"></table></div>
+        <div id="gdExtra"></div>
         <p class="muted small" id="gdHint">↔ Vuốt ngang để xem hết các ngày · cột Họ tên và TỔNG luôn ghim</p>
-        <div class="row2">
-          <button class="btn primary" id="gdPdf" type="button">Xuất PDF</button>
-          <button class="btn outline" id="gdXlsx" type="button">Xuất Excel</button>
-        </div>
+        <div class="exp-wrap "><button class="btn primary exp-main" type="button">⬇ Xuất file ▾</button><div class="exp-menu hidden"><button class="btn outline xm" id="gdPdf" type="button">📄 Xuất PDF</button><button class="btn outline xm" id="gdXlsx" type="button">📊 Xuất Excel</button></div></div>
       </div>
     </section>
 
@@ -299,10 +298,7 @@
         </div>
         <p class="muted small" id="lResHint"></p>
         <div class="grid-wrap"><table class="grid" id="lgrid"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
-        <div class="row2 hidden" id="lrExport">
-          <button class="btn primary" id="lrPdf" type="button">Xuất PDF</button>
-          <button class="btn outline" id="lrXlsx" type="button">Xuất Excel</button>
-        </div>
+        <div class="exp-wrap hidden" id="lrExport"><button class="btn primary exp-main" type="button">⬇ Xuất file ▾</button><div class="exp-menu hidden"><button class="btn outline xm" id="lrPdf" type="button">📄 Xuất PDF</button><button class="btn outline xm" id="lrXlsx" type="button">📊 Xuất Excel</button></div></div>
       </div>
     </section>
 
@@ -312,10 +308,7 @@
         <label><span>Khách vay</span><select id="loSel"></select></label>
         <p class="muted small" id="loHint"></p>
         <p id="loMsg" class="message" role="alert"></p>
-        <div class="row2" id="loExport">
-          <button class="btn primary" id="loPdf" type="button">⬇ Xuất PDF</button>
-          <button class="btn outline" id="loXlsx" type="button">⬇ Xuất Excel</button>
-        </div>
+        <div class="exp-wrap " id="loExport"><button class="btn primary exp-main" type="button">⬇ Xuất file ▾</button><div class="exp-menu hidden"><button class="btn outline xm" id="loPdf" type="button">📄 Xuất PDF</button><button class="btn outline xm" id="loXlsx" type="button">📊 Xuất Excel</button></div></div>
         <div class="grid-wrap"><table class="grid fam" id="loTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
       </div>
     </section>
@@ -408,10 +401,7 @@
         </div>
         <p class="muted small" id="frHint"></p>
         <div class="grid-wrap"><table class="grid" id="fgrid"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
-        <div class="row2 hidden" id="frExport">
-          <button class="btn primary" id="frPdf" type="button">Xuất PDF</button>
-          <button class="btn outline" id="frXlsx" type="button">Xuất Excel</button>
-        </div>
+        <div class="exp-wrap hidden" id="frExport"><button class="btn primary exp-main" type="button">⬇ Xuất file ▾</button><div class="exp-menu hidden"><button class="btn outline xm" id="frPdf" type="button">📄 Xuất PDF</button><button class="btn outline xm" id="frXlsx" type="button">📊 Xuất Excel</button></div></div>
       </div>
     </section>
 
@@ -419,10 +409,7 @@
     <section id="scr-customers" class="screen hidden">
       <div class="card">
         <div class="section-head"><h2>Danh sách khách hàng</h2><button class="btn primary small" id="addCustomer" type="button">＋ Thêm</button></div>
-        <div class="row2" id="custExportBar">
-          <button class="btn primary small" id="custPdf" type="button">⬇ Xuất PDF</button>
-          <button class="btn outline small" id="custXlsx" type="button">⬇ Xuất Excel</button>
-        </div>
+        <div class="exp-wrap " id="custExportBar"><button class="btn primary exp-main small" type="button">⬇ Xuất file ▾</button><div class="exp-menu hidden"><button class="btn outline xm" id="custPdf" type="button">📄 Xuất PDF</button><button class="btn outline xm" id="custXlsx" type="button">📊 Xuất Excel</button></div></div>
         <input id="customerFilter" type="search" placeholder="Tìm khách hàng" class="filter">
         <p id="custMsg" class="message" role="alert"></p>
         <div id="customerList" class="list"></div>

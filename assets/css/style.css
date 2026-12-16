@@ -336,3 +336,19 @@ table.gd{border-collapse:separate;border-spacing:0;font-size:12px;white-space:no
 .grid tr.sec-row + tr.empty-row td{padding:8px 12px;text-align:left;font-size:14px;color:#777}
 .grid tr.sec-row .sec-txt{position:sticky;left:10px;display:inline-block;white-space:nowrap}
 .buoi-bar{margin-top:8px}.buoi-bar .btn.active{background:#b38b48;color:#fff;border-color:#b38b48}
+.tbl-cap{margin:16px 0 6px;font-size:15px;font-weight:800;color:#173d38;border-left:4px solid #b38b48;padding-left:8px}
+
+/* Một nút Xuất file, bấm ra 2 lựa chọn PDF / Excel */
+.exp-wrap{position:relative;margin:8px 0}
+.exp-wrap .exp-main{width:100%}
+.exp-menu{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:#fff;border:1px solid var(--line,#d9dfd9);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px;display:grid;gap:6px}
+.exp-menu.hidden{display:none}
+.exp-menu .btn.xm{width:100%;justify-content:flex-start;text-align:left}
+@media(min-width:700px){.exp-wrap{max-width:320px}}
+/* Số tiền theo hình thức: Thu TM xanh lá / CK xanh dương; Chi TM đỏ / CK cam */
+.pay-legend{display:flex;gap:16px;margin:4px 0 8px;font-weight:700;font-size:14px}
+.pay-legend .tm{color:#1a7a3c}.pay-legend .ck{color:#1565c0}
+.grid.income td.amt.tm{color:#1a7a3c}.grid.income td.amt.ck{color:#1565c0}
+.grid.expense td.amt.tm{color:#b5382b}.grid.expense td.amt.ck{color:#e67e22}
+.grid td.amt.ot{color:#555}
+#scr-result .pay-legend.chi .tm{color:#b5382b}#scr-result .pay-legend.chi .ck{color:#e67e22}
