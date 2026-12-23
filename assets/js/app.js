@@ -527,9 +527,10 @@
     if (!byDay) L.buoi = '';
     const hrOf = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t.time || ''); return m ? Number(m[1]) + Number(m[2]) / 60 : -1; };
     const buoi = L.buoi || '';
-    $('buoiSang').classList.toggle('active', buoi === 'SANG'); $('buoiChieu').classList.toggle('active', buoi === 'CHIEU');
-    const rows = !byDay || !buoi ? d.rows : d.rows.filter(t => buoi === 'SANG' ? (hrOf(t) >= 6 && hrOf(t) < 12) : (hrOf(t) >= 12 && hrOf(t) < 20));
-    if (byDay && buoi) $('resHint').textContent = (buoi === 'SANG' ? 'Buổi SÁNG (6h–12h)' : 'Buổi CHIỀU (12h–20h)') + ' · ' + rows.length + ' giao dịch · bấm lại nút để xem cả ngày' + (isAdmin() ? ' · Chạm vào dòng để sửa/hủy' : '');
+    $('buoiSang').classList.toggle('active', buoi === 'SANG'); $('buoiChieu').classList.toggle('active', buoi === 'CHIEU'); $('buoiToi').classList.toggle('active', buoi === 'TOI');
+    const SH = { SANG: ['SÁNG', 'SÁNG (6h–12h)', 6, 12], CHIEU: ['CHIỀU', 'CHIỀU (12h–19h)', 12, 19], TOI: ['TỐI', 'TỐI (19h–24h)', 19, 24] };
+    const rows = !byDay || !buoi ? d.rows : d.rows.filter(t => hrOf(t) >= SH[buoi][2] && hrOf(t) < SH[buoi][3]);
+    if (byDay && buoi) $('resHint').textContent = 'Cung giờ ' + SH[buoi][1] + ' · ' + rows.length + ' giao dịch · bấm lại nút để xem cả ngày' + (isAdmin() ? ' · Chạm vào dòng để sửa/hủy' : '');
     const cols = [{ h: 'STT', k: 'c' }, byDay ? null : { h: 'Ngày (âm lịch)', k: 'c' }, { h: 'Khách hàng', k: 'wrap' }, { h: 'Số tiền', k: 'r amt' }, { h: 'Hình thức', k: 'wrap' }, { h: 'Mục đích', k: 'wrap' }, { h: 'SĐT', k: 'c' }, { h: 'Ghi chú', k: 'wrap' }, { h: 'Giờ', k: 'c' }].filter(Boolean);
     // Tách riêng 2 bảng: TIỀN MẶT và CHUYỂN KHOẢN (hình thức khác → bảng thứ 3, chỉ hiện khi có).
     const isCK = t => /chuy[eể]n/i.test(t.method || '');
@@ -544,7 +545,7 @@
     $('payLegend').className = 'pay-legend' + (d.type === 'CHI' ? ' chi' : '') + (byDay || !rows.length ? ' hidden' : '');
     clear($('payLegend'));
     $('payLegend').appendChild(el('span', { class: 'lg tm', text: '● Tiền mặt' })); $('payLegend').appendChild(el('span', { class: 'lg ck', text: '● Chuyển khoản' }));
-    const tag = (d.type === 'THU' ? 'THU' : 'CHI') + (byDay && buoi ? (buoi === 'SANG' ? ' SÁNG' : ' CHIỀU') : '');
+    const tag = (d.type === 'THU' ? 'THU' : 'CHI') + (byDay && buoi ? ' ' + SH[buoi][0] : '');
     const holder = $('extraGrids'); clear(holder);
     const build = (tbl, part, idx) => {
       clear(tbl);
@@ -583,7 +584,7 @@
     if (main) { main.parentNode.querySelector('.exp-menu').classList.toggle('hidden'); return; }
     if (e.target.closest('.exp-menu')) e.target.closest('.exp-menu').classList.add('hidden');
   });
-  [['buoiSang', 'SANG'], ['buoiChieu', 'CHIEU']].forEach(([id, v]) => $(id).addEventListener('click', () => {
+  [['buoiSang', 'SANG'], ['buoiChieu', 'CHIEU'], ['buoiToi', 'TOI']].forEach(([id, v]) => $(id).addEventListener('click', () => {
     if (!state.last) return;
     state.last.buoi = state.last.buoi === v ? '' : v;
     renderResult();
@@ -716,7 +717,7 @@
   }
   async function doExport(format) {
     if (!state.last) return;
-    const r = await guard(() => api('exportReport', Object.assign({}, state.last.params, { format: format }), { timeout: CFG.EXPORT_TIMEOUT_MS }), 'resHint');
+    const r = await guard(() => api('exportReport', Object.assign({}, state.last.params, { format: format }, state.last.buoi && state.last.params.period === 'NGAY' ? { buoi: state.last.buoi } : {}), { timeout: CFG.EXPORT_TIMEOUT_MS }), 'resHint');
     if (!r) return;
     state.file = { name: r.name, blob: b64ToBlob(r.base64, r.mime), mime: r.mime };
     $('saveName').textContent = r.name;
